@@ -44,6 +44,29 @@ struct quorraApp: App {
             }
         }
 
+        WindowGroup(id: QuorraSceneID.form, for: QuorraForm.self) { $form in
+            if let form {
+                FormWindow(form: form)
+                    .environment(appDelegate.credentialsModel)
+                    .environment(appDelegate.databaseModel)
+                    .environment(appDelegate.clientVPNController)
+                    .environment(\.clientVPNSecrets, appDelegate.clientVPNSecrets)
+                    .environment(appDelegate.imdsModel)
+                    .background(
+                        InteractiveWindowRegistration(
+                            presentationController: appDelegate.presentationController
+                        )
+                    )
+            }
+        }
+        .modelContainer(appDelegate.metadataContainer)
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentSize)
+        .defaultPosition(.center)
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
+        .commandsRemoved()
+
         Settings {
             SettingsView()
                 .environment(appDelegate.appModel)

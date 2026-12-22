@@ -162,7 +162,7 @@ struct IMDSDetailView: View {
                 profiles: eligibleEndpointProfiles,
                 initialDraft: IMDSEndpointEditorDraft(endpoint: definition)
             ) { draft in
-                try saveEndpointDefinition(draft, to: definition, endpointKey: endpointKey)
+                try draft.save(to: definition, in: modelContext, imdsModel: imdsModel)
             }
         }
         .alert(
@@ -925,25 +925,6 @@ struct IMDSDetailView: View {
         .overlay {
             RoundedRectangle(cornerRadius: 8)
                 .strokeBorder(Color.secondary.opacity(0.08))
-        }
-    }
-
-    private func saveEndpointDefinition(
-        _ draft: IMDSEndpointEditorDraft,
-        to definition: IMDSEndpointDefinition,
-        endpointKey: String
-    ) throws {
-        let runtimeConfigurationChanged = definition.profileName != draft.profileName
-            || definition.port != draft.port
-            || definition.bindAddress != draft.bindAddress
-            || definition.allowsIMDSv1 != draft.allowsIMDSv1
-            || definition.hopLimit != draft.hopLimit
-
-        draft.apply(to: definition)
-        try modelContext.save()
-
-        if runtimeConfigurationChanged {
-            imdsModel.stopEndpoint(forEndpointID: endpointKey)
         }
     }
 

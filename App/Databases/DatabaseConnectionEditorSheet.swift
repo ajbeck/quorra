@@ -9,6 +9,15 @@ struct ImportedConnection {
     let profile: ProfileDefinition?
     let credential: DatabaseCredentialDefinition?
     let hint: String
+
+    init(url: URL, in context: ModelContext) async throws {
+        let file = try await ConnectionImport.load(from: url)
+        let imported = try DatabaseStore.importDraft(file, in: context)
+        draft = imported.draft
+        profile = imported.profile
+        credential = imported.credential
+        hint = file.credentialHint
+    }
 }
 
 /// Adds or edits a database connection: the upstream database, how Quorra signs in to it, and

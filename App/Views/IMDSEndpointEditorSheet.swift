@@ -1,5 +1,6 @@
 import SwiftUI
 import QuorraAppLogic
+import SwiftData
 
 struct IMDSEndpointEditorDraft {
     var name: String
@@ -62,6 +63,22 @@ struct IMDSEndpointEditorDraft {
         endpoint.allowsIMDSv1 = allowsIMDSv1
         endpoint.hopLimit = hopLimit
         endpoint.updatedAt = .now
+    }
+
+    /// Applies and saves the draft, stopping the endpoint when how it runs has changed.
+    func save(to endpoint: IMDSEndpointDefinition, in context: ModelContext, imdsModel: IMDSModel) throws {
+        let runtimeConfigurationChanged = endpoint.profileName != profileName
+            || endpoint.port != port
+            || endpoint.bindAddress != bindAddress
+            || endpoint.allowsIMDSv1 != allowsIMDSv1
+            || endpoint.hopLimit != hopLimit
+
+        apply(to: endpoint)
+        try context.save()
+
+        if runtimeConfigurationChanged {
+            imdsModel.stopEndpoint(forEndpointID: endpoint.stableIDString)
+        }
     }
 }
 

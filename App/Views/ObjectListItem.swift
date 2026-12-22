@@ -134,6 +134,47 @@ struct IMDSEndpointListItem: Identifiable, Hashable {
     }
 }
 
+// MARK: - Store records
+
+extension SessionListItem {
+    init(_ definition: SessionDefinition) {
+        self.init(name: definition.name, startURL: definition.startURL, region: definition.region, profileCount: definition.profiles.count)
+    }
+}
+
+extension ProfileListItem {
+    init(_ definition: ProfileDefinition) {
+        self.init(name: definition.name, sessionName: definition.session?.name, accountID: definition.accountID, roleName: definition.roleName)
+    }
+}
+
+extension IMDSEndpointListItem {
+    init(_ definition: IMDSEndpointDefinition, state: IMDSEndpointState) {
+        self.init(
+            endpointID: definition.stableIDString, name: definition.name, profileName: definition.profile?.name ?? "",
+            port: definition.port, state: state
+        )
+    }
+}
+
+extension ClientVPNListItem {
+    init(_ definition: ClientVPNProfileDefinition, status: ClientVPNStatus) {
+        self.init(
+            id: definition.stableIDString, name: definition.name, endpoint: definition.endpoint, status: status,
+            usedBy: definition.connections.map(\.name).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        )
+    }
+}
+
+extension DatabaseConnectionListItem {
+    init(_ definition: DatabaseConnectionDefinition, state: ProxyEndpointStatus.State) {
+        self.init(
+            id: definition.stableIDString, name: definition.name, engine: definition.engine, authentication: definition.authentication,
+            localPort: definition.localPort, state: state
+        )
+    }
+}
+
 private extension IMDSEndpointState {
     var searchText: String {
         switch self {

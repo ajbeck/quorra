@@ -9,9 +9,9 @@ Quorra signs in to AWS IAM Identity Center itself, using the browser sign-in flo
 
 Select a session in the sidebar and choose **Sign In**. Quorra opens your browser at the Identity Center portal. Approve the request there, and the browser hands the sign-in back to Quorra on your Mac; there is no code to type.
 
-While a sign-in is in progress, the menu bar offers to reopen the authorisation page if you lost the tab.
+While a sign-in is in progress, the session's row in the menu bar menu has a **Cancel** button. If you lost the tab, hover over the row and choose **Open Browser Again**.
 
-If Quorra cannot receive the browser's response on your Mac, it falls back to the device authorization flow: it shows a user code to confirm in the browser, and the menu bar shows the code and its expiry.
+If Quorra cannot receive the browser's response on your Mac, it falls back to the device authorization flow: it shows a user code to confirm in the browser. The session's menu in the menu bar has the code too, ready to copy.
 
 {{< callout kind="note" >}}
 The access token is stored in the macOS Keychain, not in Quorra's application files.

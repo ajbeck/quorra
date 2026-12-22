@@ -57,7 +57,7 @@ struct ObjectListView: View {
             switch sheet {
             case .session:
                 AddSessionSheet(existingNames: Set(sessionDefinitions.map(\.name))) { session in
-                    try insertAndSave(session)
+                    try modelContext.insertAndSave(session)
                     select(.sessions, .session(name: session.name))
                 }
             case .profile:
@@ -65,7 +65,7 @@ struct ObjectListView: View {
                     existingNames: Set(profileDefinitions.map(\.name)),
                     sessions: sortedSessions
                 ) { profile in
-                    try insertAndSave(profile)
+                    try modelContext.insertAndSave(profile)
                     select(.profiles, .profile(name: profile.name))
                 }
             case .imdsEndpoint:
@@ -76,7 +76,7 @@ struct ObjectListView: View {
                     profiles: eligibleProfiles
                 ) { draft in
                     let endpoint = draft.makeEndpoint()
-                    try insertAndSave(endpoint)
+                    try modelContext.insertAndSave(endpoint)
                     select(.imdsEndpoints, .imds(endpointID: endpoint.stableIDString))
                 }
             case .clientVPN(let imported):
@@ -97,7 +97,7 @@ struct ObjectListView: View {
             importConnection(result)
         }
         .confirmationDialog(
-            deletionTitle,
+            pendingDeletion?.deletionTitle ?? "Remove item?",
             isPresented: Binding(
                 get: { pendingDeletion != nil },
                 set: { if !$0 { pendingDeletion = nil } }
@@ -105,14 +105,14 @@ struct ObjectListView: View {
             titleVisibility: .visible
         ) {
             if let pendingDeletion {
-                Button(deletionButtonTitle(for: pendingDeletion), role: .destructive) {
+                Button(pendingDeletion.deletionButtonTitle, role: .destructive) {
                     delete(pendingDeletion)
                 }
             }
             Button("Cancel", role: .cancel) { pendingDeletion = nil }
         } message: {
             if let pendingDeletion {
-                Text(deletionMessage(for: pendingDeletion))
+                Text(pendingDeletion.deletionMessage)
             }
         }
         .alert(
@@ -143,7 +143,7 @@ struct ObjectListView: View {
         Task {
             do {
                 let url = try result.get()
-                presentedSheet = .clientVPN(ImportedClientVPN(profile: try await ClientVPNProfile.load(from: url), fileName: url.lastPathComponent))
+                presentedSheet = .clientVPN(try await ImportedClientVPN(url: url))
             } catch {
                 importError = error.localizedDescription
             }
@@ -153,10 +153,7 @@ struct ObjectListView: View {
     private func importConnection(_ result: Result<URL, any Error>) {
         Task {
             do {
-                let file = try await ConnectionImport.load(from: try result.get())
-                let imported = try DatabaseStore.importDraft(file, in: modelContext)
-                presentedSheet = .databaseConnection(ImportedConnection(draft: imported.draft, profile: imported.profile,
-                                                                       credential: imported.credential, hint: file.credentialHint))
+                presentedSheet = .databaseConnection(try await ImportedConnection(url: try result.get(), in: modelContext))
             } catch is CancellationError {
             } catch {
                 deletionError = ConnectionImportError.message(error)
@@ -467,25 +464,19 @@ struct ObjectListView: View {
 
     private var sessionItems: [ObjectListItem] {
         sortedSessions.map {
-            .session(SessionListItem(name: $0.name, startURL: $0.startURL, region: $0.region, profileCount: $0.profiles.count))
+            .session(SessionListItem($0))
         }
     }
 
     private var profileItems: [ObjectListItem] {
         sortedProfiles.map {
-            .profile(ProfileListItem(name: $0.name, sessionName: $0.session?.name, accountID: $0.accountID, roleName: $0.roleName))
+            .profile(ProfileListItem($0))
         }
     }
 
     private var imdsItems: [ObjectListItem] {
         endpointDefinitions.map { definition in
-            IMDSEndpointListItem(
-                endpointID: definition.stableIDString,
-                name: definition.name,
-                profileName: definition.profile?.name ?? "",
-                port: definition.port,
-                state: imdsModel.state(forEndpointID: definition.stableIDString)
-            )
+            IMDSEndpointListItem(definition, state: imdsModel.state(forEndpointID: definition.stableIDString))
         }
             .sorted {
                 if $0.isDefault != $1.isDefault {
@@ -499,23 +490,13 @@ struct ObjectListView: View {
     private var vpnItems: [ObjectListItem] {
         vpnProfiles
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-            .map {
-                .clientVPN(ClientVPNListItem(
-                    id: $0.stableIDString, name: $0.name, endpoint: $0.endpoint, status: vpnController.status(for: $0.stableID),
-                    usedBy: $0.connections.map(\.name).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-                ))
-            }
+            .map { .clientVPN(ClientVPNListItem($0, status: vpnController.status(for: $0.stableID))) }
     }
 
     private var connectionItems: [ObjectListItem] {
         databaseConnections
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-            .map {
-                .databaseConnection(DatabaseConnectionListItem(
-                    id: $0.stableIDString, name: $0.name, engine: $0.engine, authentication: $0.authentication,
-                    localPort: $0.localPort, state: databaseModel.status(for: $0.stableID).state
-                ))
-            }
+            .map { .databaseConnection(DatabaseConnectionListItem($0, state: databaseModel.status(for: $0.stableID).state)) }
     }
 
     private var credentialItems: [ObjectListItem] {
@@ -656,115 +637,24 @@ struct ObjectListView: View {
         }
     }
 
-    private var deletionTitle: String {
-        guard let pendingDeletion else { return "Remove item?" }
-        switch pendingDeletion {
-        case .session:
-            return "Delete session?"
-        case .profile:
-            return "Delete profile?"
-        case .imds:
-            return "Remove IMDS endpoint?"
-        case .clientVPN:
-            return "Delete VPN profile?"
-        case .databaseConnection:
-            return "Delete database connection?"
-        case .databaseCredential:
-            return "Delete database credential?"
-        }
-    }
-
-    private func deletionButtonTitle(for item: ObjectListItem) -> String {
-        switch item {
-        case .session(let session):
-            return "Delete \(session.name)"
-        case .profile(let profile):
-            return "Delete \(profile.name)"
-        case .imds(let endpoint):
-            return "Remove \(endpoint.title)"
-        case .clientVPN(let vpn):
-            return "Delete \(vpn.name)"
-        case .databaseConnection(let connection):
-            return "Delete \(connection.name)"
-        case .databaseCredential(let credential):
-            return "Delete \(credential.name)"
-        }
-    }
-
-    private func deletionMessage(for item: ObjectListItem) -> String {
-        switch item {
-        case .session(let session):
-            let profiles = "\(session.profileCount) \(session.profileCount == 1 ? "profile" : "profiles")"
-            return "This deletes \(session.name) and its \(profiles) from Quorra. IMDS endpoints serving those profiles are stopped and left without a profile."
-        case .profile(let profile):
-            return "This deletes \(profile.name) from Quorra. Any IMDS endpoint serving it is stopped and left without a profile."
-        case .imds(let endpoint):
-            return "This removes the \(endpoint.title) IMDS endpoint and its activity log from Quorra."
-        case .clientVPN(let vpn):
-            let disconnect = vpn.status.isActive ? "This disconnects \(vpn.name), then deletes" : "This deletes \(vpn.name) and"
-            return "\(disconnect) its profile from Quorra and the Keychain. Your .ovpn file isn't changed."
-        case .databaseConnection(let connection):
-            return "This stops \(connection.name) and deletes it, its local password and its log from Quorra."
-        case .databaseCredential(let credential):
-            return "This deletes \(credential.name) and its password from Quorra and the Keychain."
-        }
-    }
-
     private func select(_ source: SourceSelection, _ detail: DetailSelection) {
         searchText = ""
         sourceSelection = source
         detailSelection = detail
     }
 
-    private func insertAndSave(_ model: some PersistentModel) throws {
-        modelContext.insert(model)
-        do {
-            try modelContext.save()
-        } catch {
-            modelContext.delete(model)
-            throw error
-        }
-    }
-
     private func delete(_ item: ObjectListItem) {
         pendingDeletion = nil
-        do {
-            switch item {
-            case .session(let session):
-                guard let definition = sessionDefinitions.first(where: { $0.name == session.name }) else { return }
-                for profile in definition.profiles {
-                    stopEndpoints(serving: profile)
-                }
-                modelContext.delete(definition)
-                try modelContext.save()
-            case .profile(let profile):
-                guard let definition = profileDefinitions.first(where: { $0.name == profile.name }) else { return }
-                stopEndpoints(serving: definition)
-                modelContext.delete(definition)
-                try modelContext.save()
-            case .imds(let endpoint):
-                guard let definition = endpointDefinitions.first(where: { $0.stableIDString == endpoint.endpointID }) else { return }
-                imdsModel.stopEndpoint(forEndpointID: definition.stableIDString)
-                try IMDSEndpointLogStore.deleteAll(endpointID: definition.stableID, in: modelContext)
-                modelContext.delete(definition)
-                try modelContext.save()
-            case .clientVPN(let vpn):
-                guard let definition = vpnProfiles.first(where: { $0.stableIDString == vpn.id }) else { return }
-                deleteVPN(definition, item: item)
-                return
-            case .databaseConnection(let connection):
-                guard let definition = databaseConnections.first(where: { $0.stableIDString == connection.id }) else { return }
-                deleteConnection(definition, item: item)
-                return
-            case .databaseCredential(let credential):
-                guard let definition = databaseCredentials.first(where: { $0.stableIDString == credential.id }) else { return }
-                deleteCredential(definition, item: item)
-                return
+        let deletion = ObjectDeletion(
+            modelContext: modelContext, imdsModel: imdsModel, databaseModel: databaseModel, vpnController: vpnController, vpnSecrets: vpnSecrets
+        )
+        Task {
+            do {
+                try await deletion.delete(item)
+                deselect(item)
+            } catch {
+                deletionError = error.localizedDescription
             }
-            deselect(item)
-        } catch {
-            modelContext.rollback()
-            deletionError = error.localizedDescription
         }
     }
 
@@ -772,51 +662,6 @@ struct ObjectListView: View {
     private func deselect(_ item: ObjectListItem) {
         if detailSelection == item.detailSelection {
             detailSelection = nil
-        }
-    }
-
-    private func deleteVPN(_ profile: ClientVPNProfileDefinition, item: ObjectListItem) {
-        Task {
-            do {
-                let id = profile.stableID
-                // Also clears a failure, so the menu bar badge doesn't outlive the profile.
-                if vpnController.profileID == id { await vpnController.disconnect() }
-                try await ClientVPNProfileStore.delete(profile, secrets: vpnSecrets, in: modelContext)
-                vpnController.forgetSignIn(for: id)
-                deselect(item)
-            } catch {
-                deletionError = error.localizedDescription
-            }
-        }
-    }
-
-    private func deleteConnection(_ connection: DatabaseConnectionDefinition, item: ObjectListItem) {
-        Task {
-            do {
-                await databaseModel.stop(connection.stableID)
-                try DatabaseConnectionLogStore.deleteAll(connectionID: connection.stableID, in: modelContext)
-                try await DatabaseStore.deleteConnection(connection, secrets: databaseModel.secrets, in: modelContext)
-                deselect(item)
-            } catch {
-                deletionError = error.localizedDescription
-            }
-        }
-    }
-
-    private func deleteCredential(_ credential: DatabaseCredentialDefinition, item: ObjectListItem) {
-        Task {
-            do {
-                try await DatabaseStore.deleteCredential(credential, secrets: databaseModel.secrets, in: modelContext)
-                deselect(item)
-            } catch {
-                deletionError = error.localizedDescription
-            }
-        }
-    }
-
-    private func stopEndpoints(serving profile: ProfileDefinition) {
-        for endpoint in profile.endpoints {
-            imdsModel.stopEndpoint(forEndpointID: endpoint.stableIDString)
         }
     }
 }
@@ -839,12 +684,6 @@ private enum CreationSheet: Identifiable {
         case .databaseCredential: return "databaseCredential"
         }
     }
-}
-
-/// A profile read from the `.ovpn` file the user picked, waiting for the Add sheet.
-private struct ImportedClientVPN {
-    let profile: ClientVPNProfile
-    let fileName: String
 }
 
 private extension SourceSelection {

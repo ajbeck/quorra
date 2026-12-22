@@ -3,6 +3,17 @@ import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// A profile read from the `.ovpn` file the user picked, waiting to be added.
+struct ImportedClientVPN {
+    let profile: ClientVPNProfile
+    let fileName: String
+
+    init(url: URL) async throws {
+        profile = try await ClientVPNProfile.load(from: url)
+        fileName = url.lastPathComponent
+    }
+}
+
 /// Adds an imported `.ovpn` profile, or edits a saved one's name, server and file. The profile
 /// text goes straight to the Keychain.
 struct ClientVPNEditorSheet: View {

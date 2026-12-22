@@ -42,8 +42,9 @@ struct MenuBarContentTests {
 
     @Test func emptyStoreShowsOnlyAppItems() {
         #expect(MenuBarContent.groups(for: MenuBarSnapshot()).isEmpty)
-        #expect(titles(MenuBarContent.appSections) == [["Settings…", "Open Quorra"], ["Quit Quorra"]])
-        #expect(MenuBarContent.appSections.flatMap(\.rows).map(\.shortcut) == [",", "o", "q"])
+        let sections = MenuBarContent.appSections(for: MenuBarSnapshot())
+        #expect(titles(sections) == [["New", "Settings…", "Open Quorra"], ["Quit Quorra"]])
+        #expect(sections.flatMap(\.rows).map(\.shortcut) == [nil, ",", "o", "q"])
     }
 
     @Test func everythingIsListedOnceWithFavouritesFirst() {
@@ -105,6 +106,28 @@ struct MenuBarContentTests {
         // A long subtitle that isn't a problem, such as a long profile name, isn't repeated.
         let healthy = submenu(MenuBarContent.endpointItemID("build")) { $0.endpoints = [endpoint("astrocompute:ilttu-self-hosted:accountadmin")] }
         #expect(healthy[0].rows.map(\.title) == ["Turn On"])
+    }
+
+    @Test func newItemsWaitForWhatTheyBelongTo() throws {
+        func actions(_ configure: (inout MenuBarSnapshot) -> Void) throws -> [MenuBarAction?] {
+            try #require(MenuBarContent.appSections(for: snapshot(configure)).first?.rows.first).submenu.flatMap(\.rows).map(\.action)
+        }
+        #expect(try actions { _ in } == [.new(.session), nil, nil, .new(.database), .new(.databaseCredential), .importVPN, .importDatabase])
+        let ready = try actions { $0.sessions = [.init(name: "acme", status: .signedOut)]; $0.profileChoices = ["acme:dev"] }
+        #expect(ready.allSatisfy { $0 != nil })
+    }
+
+    @Test func itemsInUseCannotBeEditedOrDeleted() {
+        let configure: (inout MenuBarSnapshot) -> Void = {
+            $0.vpns = [.init(id: "v", name: "office", status: .connected), .init(id: "w", name: "lab", status: .blocked)]
+            $0.databases = [.init(id: "a", name: "orders", localPort: 1, vpnID: "v", status: .init(state: .listening)), .init(id: "b", name: "logs", localPort: 2)]
+        }
+        #expect(row("Delete…", in: submenu("vpn.v", configure))?.action == nil)
+        #expect(row("Delete…", in: submenu("vpn.w", configure))?.action == .delete(.vpn("w")))
+        #expect(row("Edit…", in: submenu("database.a", configure))?.action == nil)
+        #expect(row("Edit…", in: submenu("database.b", configure))?.action == .edit(.database("b")))
+        // The default endpoint's address is fixed and it is always there.
+        #expect(row("Edit…", in: submenu(MenuBarContent.endpointItemID(defaultID)) { $0.endpoints = [defaultEndpoint()] }) == nil)
     }
 
     // MARK: - Endpoints
@@ -187,14 +210,14 @@ struct MenuBarContentTests {
         let profile = sections[2].rows[0].submenu
         #expect(titles(profile) == [
             ["Copy Credentials", "Copy for fish", "Copy for PowerShell"], ["Copy Access Key", "Copy Secret Key", "Copy Session Token"],
-            ["Renew Credentials"], ["Show in Quorra"],
+            ["Renew Credentials"], ["Edit…", "Delete…", "Show in Quorra"],
         ])
         #expect(profile[1].rows.map(\.action) == [.copyCredentials(.accessKey, profile: "acme:dev"), .copyCredentials(.secretKey, profile: "acme:dev"), .copyCredentials(.sessionToken, profile: "acme:dev")])
     }
 
     @Test func otherEndpointSubmenuPicksAProfileWithoutNestingFurther() {
         let sections = submenu(MenuBarContent.endpointItemID("build")) { $0.endpoints = [endpoint()]; $0.profileChoices = ["acme:dev"] }
-        #expect(titles(sections) == [["Turn On"], ["Copy Address", "Restart", "Recent Requests"], ["acme:dev"], ["Show in Quorra"]])
+        #expect(titles(sections) == [["Turn On"], ["Copy Address", "Restart", "Recent Requests"], ["acme:dev"], ["Edit…", "Delete…", "Show in Quorra"]])
         #expect(sections[2].title == "Serve")
         #expect(sections[2].rows.allSatisfy { $0.submenu.isEmpty })
         #expect(row("Copy Address", in: sections)?.action == .copy("http://127.0.0.1:7201"))
@@ -216,8 +239,8 @@ struct MenuBarContentTests {
             "Signed in until \(nextDay.formatted(date: .abbreviated, time: .shortened))",
         ])
         #expect(items.allSatisfy { $0.control == nil })
-        #expect(titles(submenu("session.acme") { $0.sessions = sessions }) == [["Refresh", "Sign In Again…", "Sign Out"], ["Show in Quorra"]])
-        #expect(titles(submenu("session.beta") { $0.sessions = sessions }) == [["Sign In Again…", "Sign Out"], ["Show in Quorra"]])
+        #expect(titles(submenu("session.acme") { $0.sessions = sessions }) == [["Refresh", "Sign In Again…", "Sign Out"], ["Edit…", "Delete…", "Show in Quorra"]])
+        #expect(titles(submenu("session.beta") { $0.sessions = sessions }) == [["Sign In Again…", "Sign Out"], ["Edit…", "Delete…", "Show in Quorra"]])
     }
 
     @Test func signingInCanBeCancelledAndReopened() {
@@ -261,7 +284,7 @@ struct MenuBarContentTests {
             #expect(item?.subtitle == ClientVPNLiveFailure.timedOut.localizedDescription)
             #expect(item?.status == .attention)
             #expect(item?.control == .button("Retry", .connectVPN("a")))
-            #expect(titles(submenu("vpn.a") { $0.vpns = vpns }).suffix(3) == [["Retry"], ["Sign In Again…"], ["Show in Quorra"]])
+            #expect(titles(submenu("vpn.a") { $0.vpns = vpns }).suffix(3) == [["Retry"], ["Sign In Again…"], ["Edit…", "Delete…", "Show in Quorra"]])
         }
     }
 
@@ -317,12 +340,12 @@ struct MenuBarContentTests {
         let sections = submenu("database.a", activity: ["02:21:07  Client connected"]) {
             $0.databases = [.init(id: "a", name: "orders", localPort: 15432, localURL: "postgresql://quorra@127.0.0.1:15432/orders", clientCommand: "psql", hasLocalPassword: true)]
         }
-        #expect(titles(sections) == [["Turn On"], ["Copy URL", "Copy Password", "Copy Command", "Test Connection", "Recent Activity"], ["Show in Quorra"]])
+        #expect(titles(sections) == [["Turn On"], ["Copy URL", "Copy Password", "Copy Command", "Test Connection", "Recent Activity"], ["Edit…", "Delete…", "Show in Quorra"]])
         #expect(row("Copy Password", in: sections)?.action == .copyDatabasePassword("a"))
         #expect(row("Test Connection", in: sections)?.action == .testDatabase("a"))
 
         let running = submenu("database.a") { $0.databases = [.init(id: "a", name: "orders", localPort: 15432, status: .init(state: .listening))] }
-        #expect(titles(running) == [["Turn Off"], ["Test Connection", "Recent Activity"], ["Show in Quorra"]])
+        #expect(titles(running) == [["Turn Off"], ["Test Connection", "Recent Activity"], ["Edit…", "Delete…", "Show in Quorra"]])
         #expect(row("Test Connection", in: running)?.action == nil)
     }
 
