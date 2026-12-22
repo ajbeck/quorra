@@ -7,7 +7,8 @@ usage() {
 Usage: package-dmg.sh --app <path> --notices <path> --output <path> --identity <identity> --version <version>
 
 Packages a signed macOS app, third-party notices, and an Applications shortcut
-into a read-only DMG, then signs and verifies the disk image.
+into a read-only DMG with a styled install window, then signs and verifies the
+disk image. Needs Python 3.11 or later and network access to PyPI.
 EOF
 }
 
@@ -65,28 +66,33 @@ if [[ ! -f "$notices_path" ]]; then
   exit 2
 fi
 
-app_name="$(basename "$app_path")"
 volume_name="Quorra ${version}"
-staging_directory="$(mktemp -d)"
+dmg_resources="$(cd "$(dirname "${BASH_SOURCE[0]}")/../dmg" && pwd)"
+tools_directory="$(mktemp -d)"
 
 cleanup() {
-  rm -rf "$staging_directory"
+  rm -rf "$tools_directory"
 }
 trap cleanup EXIT
 
 mkdir -p "$(dirname "$output_path")"
 rm -f "$output_path"
 
-# ditto preserves the bundle's metadata and any symlinks when staging the app.
-ditto "$app_path" "$staging_directory/$app_name"
-ditto "$notices_path" "$staging_directory/THIRD_PARTY_NOTICES.md"
-ln -s /Applications "$staging_directory/Applications"
+# dmgbuild writes the window layout itself, so no logged-in Finder is needed.
+python3 -m venv "$tools_directory/venv"
+"$tools_directory/venv/bin/pip" install \
+  --quiet \
+  --disable-pip-version-check \
+  --only-binary :all: \
+  --require-hashes \
+  --requirement "$dmg_resources/requirements.txt"
 
-hdiutil create \
-  -volname "$volume_name" \
-  -srcfolder "$staging_directory" \
-  -format UDZO \
-  -ov \
+"$tools_directory/venv/bin/dmgbuild" \
+  --settings "$dmg_resources/settings.py" \
+  -D "app=$app_path" \
+  -D "notices=$notices_path" \
+  -D "background=$dmg_resources/background.png" \
+  "$volume_name" \
   "$output_path"
 
 codesign \
