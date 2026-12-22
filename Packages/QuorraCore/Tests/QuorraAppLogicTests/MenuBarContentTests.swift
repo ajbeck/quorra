@@ -42,9 +42,8 @@ struct MenuBarContentTests {
 
     @Test func emptyStoreShowsOnlyAppItems() {
         #expect(MenuBarContent.groups(for: MenuBarSnapshot()).isEmpty)
-        let sections = MenuBarContent.appSections(for: MenuBarSnapshot())
-        #expect(titles(sections) == [["New", "Settings…", "Open Quorra"], ["Quit Quorra"]])
-        #expect(sections.flatMap(\.rows).map(\.shortcut) == [nil, ",", "o", "q"])
+        #expect(titles(MenuBarContent.appSections) == [["Settings…", "Open Quorra"], ["Quit Quorra"]])
+        #expect(MenuBarContent.appSections.flatMap(\.rows).map(\.shortcut) == [",", "o", "q"])
     }
 
     @Test func everythingIsListedOnceWithFavouritesFirst() {
@@ -108,12 +107,18 @@ struct MenuBarContentTests {
         #expect(healthy[0].rows.map(\.title) == ["Turn On"])
     }
 
-    @Test func newItemsWaitForWhatTheyBelongTo() throws {
-        func actions(_ configure: (inout MenuBarSnapshot) -> Void) throws -> [MenuBarAction?] {
-            try #require(MenuBarContent.appSections(for: snapshot(configure)).first?.rows.first).submenu.flatMap(\.rows).map(\.action)
+    /// Standard items open their submenus on hover, so nothing beside the rows may be one with a submenu.
+    @Test func onlyItemsThatOpenOnAClickHaveSubmenus() {
+        #expect(MenuBarContent.appSections.flatMap(\.rows).allSatisfy { $0.submenu.isEmpty })
+        #expect(MenuBarContent.newItem.control == nil)
+    }
+
+    @Test func newItemsWaitForWhatTheyBelongTo() {
+        func actions(_ configure: (inout MenuBarSnapshot) -> Void) -> [MenuBarAction?] {
+            submenu(MenuBarContent.newItem.id, configure).flatMap(\.rows).map(\.action)
         }
-        #expect(try actions { _ in } == [.new(.session), nil, nil, .new(.database), .new(.databaseCredential), .importVPN, .importDatabase])
-        let ready = try actions { $0.sessions = [.init(name: "acme", status: .signedOut)]; $0.profileChoices = ["acme:dev"] }
+        #expect(actions { _ in } == [.new(.session), nil, nil, .new(.database), .new(.databaseCredential), .importVPN, .importDatabase])
+        let ready = actions { $0.sessions = [.init(name: "acme", status: .signedOut)]; $0.profileChoices = ["acme:dev"] }
         #expect(ready.allSatisfy { $0 != nil })
     }
 
