@@ -5,7 +5,8 @@ import IAMIdentityCenter
 /// Builds the menu bar menu from a snapshot.
 ///
 /// Every endpoint, session, VPN and database is an item with one control, and everything else it
-/// can do is in its submenu. Items say what they are in their subtitle, so groups have no headers.
+/// can do is in its submenu. Submenus open on a click, so that reaching for a control never opens
+/// one, and New is an item for the same reason. Items say what they are in their subtitle, so groups have no headers.
 public enum MenuBarContent {
     /// The items, in the groups that separators divide.
     public static func groups(for snapshot: MenuBarSnapshot, now: Date = .now) -> [[MenuBarItem]] {
@@ -18,9 +19,22 @@ public enum MenuBarContent {
         ].filter { !$0.isEmpty }
     }
 
-    /// The items below the groups, which belong to Quorra itself.
-    public static func appSections(for snapshot: MenuBarSnapshot) -> [MenuBarSection] {
-        let new = [
+    /// The first item below the groups, for adding something.
+    public static let newItem = MenuBarItem(id: "new", kind: .new, title: "New", subtitle: "", status: .off)
+
+    /// The standard items after New, which belong to Quorra itself.
+    public static let appSections = [
+        MenuBarSection(rows: [
+            MenuBarRow("Settings…", shortcut: ",", action: .openSettings),
+            MenuBarRow("Open Quorra", shortcut: "o", action: .openQuorra),
+        ]),
+        MenuBarSection(rows: [
+            MenuBarRow("Quit Quorra", shortcut: "q", action: .quit),
+        ]),
+    ]
+
+    private static func newSubmenu(in snapshot: MenuBarSnapshot) -> [MenuBarSection] {
+        [
             MenuBarSection(rows: [
                 MenuBarRow("Session…", action: .new(.session)),
                 // A profile belongs to a session, and an endpoint serves a profile.
@@ -32,16 +46,6 @@ public enum MenuBarContent {
             MenuBarSection(rows: [
                 MenuBarRow("Import VPN Profile…", action: .importVPN),
                 MenuBarRow("Import Database…", action: .importDatabase),
-            ]),
-        ]
-        return [
-            MenuBarSection(rows: [
-                MenuBarRow("New", submenu: new),
-                MenuBarRow("Settings…", shortcut: ",", action: .openSettings),
-                MenuBarRow("Open Quorra", shortcut: "o", action: .openQuorra),
-            ]),
-            MenuBarSection(rows: [
-                MenuBarRow("Quit Quorra", shortcut: "q", action: .quit),
             ]),
         ]
     }
@@ -58,6 +62,8 @@ public enum MenuBarContent {
             sections = submenu(for: vpn, in: snapshot)
         } else if let database = snapshot.databases.first(where: { itemID($0) == id }) {
             sections = submenu(for: database, in: snapshot, activity: activity)
+        } else if id == newItem.id {
+            sections = newSubmenu(in: snapshot)
         } else {
             sections = []
         }

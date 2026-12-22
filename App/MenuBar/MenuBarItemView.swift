@@ -9,7 +9,8 @@ final class MenuBarRowsModel {
     var highlightedID: String?
 }
 
-/// Hosts a row in an `NSMenuItem` and handles its control's clicks, which don't close the menu.
+/// Hosts a row in an `NSMenuItem` and handles its clicks, which don't close the menu: one on the
+/// control works the control, and one anywhere else opens the submenu.
 ///
 /// The row tracks the mouse itself, as AppKit's own controls do, because the menu's event loop can
 /// take the mouse-up before a SwiftUI button sees it. It is also one accessibility element, because
@@ -18,12 +19,14 @@ final class MenuBarItemHostingView: NSHostingView<MenuBarItemView> {
     private let id: String
     private let model: MenuBarRowsModel
     private let performControl: () -> Void
+    private let openSubmenu: (_ pressedAt: TimeInterval) -> Void
     private var controlFrame = CGRect.null
 
-    init(id: String, model: MenuBarRowsModel, performControl: @escaping () -> Void) {
+    init(id: String, model: MenuBarRowsModel, performControl: @escaping () -> Void, openSubmenu: @escaping (_ pressedAt: TimeInterval) -> Void) {
         self.id = id
         self.model = model
         self.performControl = performControl
+        self.openSubmenu = openSubmenu
         super.init(rootView: MenuBarItemView(id: id, model: model, controlFrameChanged: { _ in }))
         rootView.controlFrameChanged = { [weak self] in self?.controlFrame = $0 }
         frame.size = fittingSize
@@ -40,17 +43,24 @@ final class MenuBarItemHostingView: NSHostingView<MenuBarItemView> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func mouseDown(with event: NSEvent) {
-        guard isOnControl(event), let release = window?.nextEvent(matching: .leftMouseUp) else { return }
-        if isOnControl(release) { performControl() }
+        // The row can change before the release, so what was pressed is settled first.
+        let pressedControl = isOnControl(event)
+        guard let release = window?.nextEvent(matching: .leftMouseUp), bounds.contains(convert(release.locationInWindow, from: nil)),
+              isOnControl(release) == pressedControl else { return }
+        click(onControl: pressedControl, pressedAt: event.timestamp)
     }
 
     /// Reached when the press began elsewhere, such as a drag from the menu bar icon.
     override func mouseUp(with event: NSEvent) {
-        if isOnControl(event) { performControl() }
+        click(onControl: isOnControl(event), pressedAt: event.timestamp)
+    }
+
+    private func click(onControl: Bool, pressedAt: TimeInterval) {
+        if onControl { performControl() } else { openSubmenu(pressedAt) }
     }
 
     private func isOnControl(_ event: NSEvent) -> Bool {
-        controlFrame.insetBy(dx: -6, dy: -8).contains(convert(event.locationInWindow, from: nil))
+        item?.control != nil && controlFrame.insetBy(dx: -6, dy: -8).contains(convert(event.locationInWindow, from: nil))
     }
 
     // MARK: - Accessibility
@@ -65,7 +75,7 @@ final class MenuBarItemHostingView: NSHostingView<MenuBarItemView> {
         switch item?.control {
         case .toggle: .checkBox
         case .button: .button
-        case nil: .staticText
+        case nil: .menuButton
         }
     }
 
@@ -76,7 +86,7 @@ final class MenuBarItemHostingView: NSHostingView<MenuBarItemView> {
     override func accessibilityLabel() -> String? {
         guard let item else { return nil }
         let action: [String] = if case .button(let title, _) = item.control { [title] } else { [] }
-        return (action + [item.title, item.subtitle]).joined(separator: ", ")
+        return (action + [item.title, item.subtitle].filter { !$0.isEmpty }).joined(separator: ", ")
     }
 
     override func accessibilityValue() -> Any? {
@@ -84,8 +94,15 @@ final class MenuBarItemHostingView: NSHostingView<MenuBarItemView> {
     }
 
     override func accessibilityPerformPress() -> Bool {
-        guard item?.control?.action != nil else { return false }
+        guard let item else { return false }
+        guard let control = item.control else { return accessibilityPerformShowMenu() }
+        guard control.action != nil else { return false }
         performControl()
+        return true
+    }
+
+    override func accessibilityPerformShowMenu() -> Bool {
+        openSubmenu(ProcessInfo.processInfo.systemUptime)
         return true
     }
 }
@@ -101,8 +118,26 @@ struct MenuBarItemView: View {
 
     var body: some View {
         if let item = model.items[id] {
-            row(item)
+            if item.kind == .new { newRow(item) } else { row(item) }
         }
+    }
+
+    /// Drawn like the standard items below it. A standard item would open its submenu on hover.
+    private func newRow(_ item: MenuBarItem) -> some View {
+        let isHighlighted = model.highlightedID == id
+        return HStack {
+            Text(item.title)
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.system(size: 10, weight: .semibold))
+        }
+        .font(.system(size: 13))
+        .foregroundStyle(isHighlighted ? Color(nsColor: .selectedMenuItemTextColor) : .primary)
+        .padding(.leading, 9)
+        .padding(.trailing, 9)
+        .frame(width: 385, height: 24)
+        .background(isHighlighted ? Color(nsColor: .selectedContentBackgroundColor) : .clear, in: .rect(cornerRadius: 9))
+        .padding(.horizontal, 5)
     }
 
     private func row(_ item: MenuBarItem) -> some View {
@@ -145,9 +180,11 @@ struct MenuBarItemView: View {
                 .font(.system(size: isLarge ? 19 : 14, weight: .medium))
                 .foregroundStyle(.orange)
         case .on, .off:
-            Image(systemName: item.kind.symbolName)
-                .font(.system(size: isLarge ? 19 : 14, weight: .medium))
-                .foregroundStyle(item.status == .on ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
+            if let symbolName = item.kind.symbolName {
+                Image(systemName: symbolName)
+                    .font(.system(size: isLarge ? 19 : 14, weight: .medium))
+                    .foregroundStyle(item.status == .on ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
+            }
         }
     }
 
