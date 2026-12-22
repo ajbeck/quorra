@@ -37,9 +37,9 @@ Quit Quorra                                             ⌘Q
 - **Turning something on does what has to come first.** It signs in when the session needs it, and a database connects its VPN.
 - **A failure is written on the row** instead of opening the window. When it is too long for the row, the submenu starts with it in full.
 - **The icon** dims while something is under way, shows a badge when something needs the user, and a tick for a moment after a copy.
-- **New, Edit and Delete work without the main window.** Forms open in windows of their own.
+- **Sessions, profiles, endpoints, VPNs and databases can be added, edited and deleted without the main window.** Forms open in windows of their own.
 
-Three things still need the main window: seeing credentials on screen (the menu copies them), full request and event logs (the menu shows the last ten), and a VPN's routes. Every submenu has Show in Quorra for those.
+Still only in the main window: seeing credentials on screen (the menu copies them), full request and event logs (the menu shows the last ten), a VPN's routes, editing or deleting a saved database credential, choosing favourites, and first-run setup. Every submenu has Show in Quorra.
 
 ## Decisions
 
@@ -62,7 +62,7 @@ Three things still need the main window: seeing credentials on screen (the menu 
 - `NSSwitch` and SwiftUI's switch style are drawn grey in a menu, on or off, because a menu's window is never key. The row draws its own.
 - A menu's event loop can take the mouse-up before a SwiftUI button sees it, so the hosting view tracks the click with `nextEvent(matching:)`, as AppKit's controls do.
 - In a menu item's hosting view, SwiftUI's `.global` space is the whole menu's window. The control's frame has to be measured in a named space.
-- SwiftUI's accessibility elements don't appear inside a menu item's view, so the hosting view describes the row itself.
+- Read from inside the app, a menu item's hosting view showed no SwiftUI accessibility elements, so the view describes the row itself. VoiceOver hasn't been tried.
 - A menu item with both a submenu and an action performs the action on a click. The action must be set after the submenu.
 - A menu opened from inside a main-queue block holds up every main-actor task until it closes. `NSStatusItem.menu` doesn't.
 - `openWindow` and `openSettings` read in the `App` struct work with no window on screen. Apple doesn't document reading them there.
