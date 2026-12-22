@@ -18,6 +18,11 @@ enum IMDSProxyControllerError: LocalizedError {
             return "The system metadata endpoint Network Extension did not become ready in time."
         }
     }
+
+    /// Whether the default endpoint failed in a way that recreating its routing configuration can fix.
+    static func canRepair(_ failureMessage: String?) -> Bool {
+        failureMessage != nil && [connectionFailed, connectionTimedOut].map(\.errorDescription).contains(failureMessage)
+    }
 }
 
 @MainActor

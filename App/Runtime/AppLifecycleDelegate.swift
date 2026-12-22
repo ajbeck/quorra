@@ -23,6 +23,8 @@ final class AppLifecycleDelegate: NSObject, NSApplicationDelegate {
     let runtimeCoordinator: AppRuntimeCoordinator
     let exportCoordinator: IdentityExportCoordinator
     let ipcController: AppIPCController
+    let sceneActions: SceneActions
+    let menuBarController: MenuBarController
 
     override init() {
         SandboxContainer.importPreferences()
@@ -100,6 +102,20 @@ final class AppLifecycleDelegate: NSObject, NSApplicationDelegate {
             modelContext: metadataContainer.mainContext,
             terminate: { presentationController.terminate() }
         )
+        let sceneActions = SceneActions()
+        self.sceneActions = sceneActions
+        menuBarController = MenuBarController(
+            context: metadataContainer.mainContext,
+            presentationController: presentationController,
+            sceneActions: sceneActions,
+            runtimeCoordinator: runtimeCoordinator,
+            imdsModel: imdsModel,
+            credentialsModel: credentialsModel,
+            databaseModel: databaseModel,
+            clientVPNController: clientVPNController,
+            clientVPNSecrets: clientVPNSecrets,
+            notificationCoordinator: notificationCoordinator
+        )
         super.init()
     }
 
@@ -108,6 +124,7 @@ final class AppLifecycleDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        menuBarController.start()
         exportCoordinator.start()
         ipcController.start()
 
@@ -142,6 +159,12 @@ final class AppLifecycleDelegate: NSObject, NSApplicationDelegate {
         }
         sender.activate()
         return true
+    }
+
+    /// An app whose main scene is a single `Window` quits when that window closes; Quorra keeps
+    /// running in the menu bar.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
     }
 
     /// ⌘Q from a window closes the window while the app runs in the menu bar only; see

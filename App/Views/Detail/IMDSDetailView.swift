@@ -523,10 +523,7 @@ struct IMDSDetailView: View {
         for state: IMDSEndpointState,
         definition: IMDSEndpointDefinition
     ) -> Bool {
-        guard DefaultIMDSEndpoint.matches(definition),
-              let message = state.failureMessage else { return false }
-        return message == IMDSProxyControllerError.connectionFailed.errorDescription
-            || message == IMDSProxyControllerError.connectionTimedOut.errorDescription
+        DefaultIMDSEndpoint.matches(definition) && IMDSProxyControllerError.canRepair(state.failureMessage)
     }
 
     @ViewBuilder
