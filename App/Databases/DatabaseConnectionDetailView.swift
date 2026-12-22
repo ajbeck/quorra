@@ -125,10 +125,10 @@ struct DatabaseConnectionDetailView: View {
             DetailDivider()
             DetailField("Command") {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(clientCommand)
+                    Text(draft.clientCommand)
                         .font(.callout.monospaced())
                         .textSelection(.enabled)
-                    Button("Copy") { copy(clientCommand) }
+                    Button("Copy") { copy(draft.clientCommand) }
                         .controlSize(.small)
                 }
             }
@@ -155,17 +155,6 @@ struct DatabaseConnectionDetailView: View {
                 Text(connection.clientVPN.map { "Through \($0.name)" } ?? "Direct, without a VPN")
             }
         }
-    }
-
-    private var clientCommand: String {
-        let base: String
-        if draft.engine == .postgresql {
-            base = "psql \"host=127.0.0.1 port=\(draft.localPort) dbname=\(draft.database) user=\(DatabaseConnectionDraft.localUsername) sslmode=disable\""
-        } else {
-            base = "mysql --host=127.0.0.1 --port=\(draft.localPort) --user=\(DatabaseConnectionDraft.localUsername) --ssl-mode=DISABLED \(draft.database)"
-        }
-        guard localPassword != nil else { return base }
-        return base + (draft.engine == .postgresql ? " -W" : " -p")
     }
 
     private func run(start: Bool) {

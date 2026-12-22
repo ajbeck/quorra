@@ -29,6 +29,15 @@ public nonisolated struct DatabaseConnectionDraft: Equatable, Sendable {
         return url.string
     }
 
+    /// The psql or mysql command that connects through Quorra, prompting for a password when there is one.
+    public var clientCommand: String {
+        let asksForPassword = localAuthentication == .generatedPassword
+        if engine == .postgresql {
+            return "psql \"host=127.0.0.1 port=\(localPort) dbname=\(database) user=\(Self.localUsername) sslmode=disable\"" + (asksForPassword ? " -W" : "")
+        }
+        return "mysql --host=127.0.0.1 --port=\(localPort) --user=\(Self.localUsername) --ssl-mode=DISABLED \(database)" + (asksForPassword ? " -p" : "")
+    }
+
     public var name = ""
     public var host = ""
     public var upstreamPort = 5432

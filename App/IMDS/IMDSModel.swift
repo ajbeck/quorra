@@ -304,39 +304,3 @@ final class IMDSModel {
         return appSupport.appending(path: "Quorra", directoryHint: .isDirectory)
     }
 }
-
-enum IMDSEndpointState: Hashable, Sendable {
-    case inactive
-    case starting(port: Int)
-    case active(port: Int)
-    case failed(port: Int, message: String)
-
-    var isActive: Bool {
-        if case .active = self { return true }
-        return false
-    }
-
-    var isStarting: Bool {
-        if case .starting = self { return true }
-        return false
-    }
-
-    var isFailed: Bool {
-        if case .failed = self { return true }
-        return false
-    }
-
-    var port: Int? {
-        switch self {
-        case .inactive:
-            return nil
-        case .starting(let port), .active(let port), .failed(let port, _):
-            return port
-        }
-    }
-
-    var failureMessage: String? {
-        if case .failed(_, let message) = self { return message }
-        return nil
-    }
-}
