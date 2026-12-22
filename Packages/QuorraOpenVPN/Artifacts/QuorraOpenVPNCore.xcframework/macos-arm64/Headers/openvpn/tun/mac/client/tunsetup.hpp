@@ -348,6 +348,29 @@ class Setup : public TunBuilderSetup::Base
             add_del_route(local6->address, local6->prefix_length, "", iface_name, R_IPv6 | R_IFACE, create, destroy);
         }
 
+        // Add a host route to an IPv6 server via the original gateway when a
+        // pushed route-ipv6 covers the server address, as OpenVPN 2 does.
+        // Otherwise the tunnel captures its own transport. The
+        // redirect-gateway ipv6 case is handled below.
+        bool remote_ipv6_bypass_added = false;
+        if (pull.remote_ipv6_covered_by_added_route())
+        {
+            MacGatewayInfo gw6{IP::Addr::from_ipv6(IPv6::Addr::from_string(pull.remote_address.address)), &os};
+            if (gw6.flags() & MacGatewayInfo::ADDR_DEFINED)
+            {
+                Action::Ptr c, d;
+                // MacGatewayInfo already includes interface hint so no need to specify R_IFACE_HINT here
+                add_del_route(pull.remote_address.address, 128, gw6.gateway_addr_str(), gw6.iface(), R_IPv6, c, d);
+                create.add(c);
+                destroy.add(d);
+                remote_ipv6_bypass_added = true;
+            }
+            else
+            {
+                os << "NOTE: cannot detect IPv6 gateway for bypass route to " << pull.remote_address.address << std::endl;
+            }
+        }
+
         // Process Routes
         {
             for (std::vector<TunBuilderCapture::Route>::const_iterator i = pull.add_routes.begin(); i != pull.add_routes.end(); ++i)
@@ -444,7 +467,7 @@ class Setup : public TunBuilderSetup::Base
                 MacGatewayInfo gw6{IP::Addr::from_ipv6(IPv6::Addr::from_string(pull.remote_address.address)), &os};
                 if (gw6.flags() & MacGatewayInfo::ADDR_DEFINED)
                 {
-                    if (pull.remote_address.ipv6 && !(pull.reroute_gw.flags & RedirectGatewayFlags::RG_LOCAL))
+                    if (pull.remote_address.ipv6 && !(pull.reroute_gw.flags & RedirectGatewayFlags::RG_LOCAL) && !remote_ipv6_bypass_added)
                     {
                         Action::Ptr c, d;
                         // MacGatewayInfo already includes interface hint so no need to specify R_IFACE_HINT here

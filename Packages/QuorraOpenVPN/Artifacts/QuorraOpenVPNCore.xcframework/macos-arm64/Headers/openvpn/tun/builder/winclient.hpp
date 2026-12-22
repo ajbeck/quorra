@@ -119,7 +119,8 @@ class WindowsTunBuilderClient : public TunClient
             if (config_->tun_persist)
                 tun_persist = config_->tun_persist;
             else
-                tun_persist.reset(new TunPersist(false, TunWrapObjRetain::NO_RETAIN, config_->builder));
+                // Retain the externally-owned TunBuilder HANDLE to avoid a double close.
+                tun_persist.reset(new TunPersist(false, TunWrapObjRetain::RETAIN, config_->builder));
 
             try
             {
@@ -191,8 +192,12 @@ class WindowsTunBuilderClient : public TunClient
 
     void tun_error_handler(const Error::Type errtype, const openvpn_io::error_code *error)
     {
-        if (!halt)
-            parent_.tun_error(errtype, "TUN I/O error");
+        if (halt)
+            return;
+        if (errtype == Error::TUN_READ_ERROR && error && error->value() == 995)
+            parent_.tun_error(Error::TUN_IFACE_DISABLED, "TAP adapter is disabled");
+        else
+            parent_.tun_error(Error::TUN_ERROR, "TUN I/O error");
     }
 
     bool tun_send(BufferAllocated &buf) override

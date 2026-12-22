@@ -177,6 +177,9 @@ struct Command : public Action
             if (inout.out.find("File exists") != std::string::npos)
                 throw Exception("Route already exists, new route will be ignored");
 #endif
+            // Log the exit code of a failed command. -1 (no exit code) isn't logged.
+            if (status > 0)
+                os << "command exited with status " << status << std::endl;
         }
         else
             os << "Error: command called with empty argv" << std::endl;

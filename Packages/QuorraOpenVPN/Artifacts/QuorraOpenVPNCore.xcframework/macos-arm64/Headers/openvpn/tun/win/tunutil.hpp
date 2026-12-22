@@ -1124,13 +1124,16 @@ class BestGateway
                     continue;
                 }
 
+                ULONG metric = row->Metric + get_iface_metric(metric_per_iface, row->InterfaceIndex, af);
+
+                // Record the first match's metric too, so a later route with the
+                // same prefix and a lower metric can replace it.
                 if (!gw)
                 {
                     gw = row;
+                    gw_metric = metric;
                     continue;
                 }
-
-                ULONG metric = row->Metric + get_iface_metric(metric_per_iface, row->InterfaceIndex, af);
 
                 // use new gateway if it has longer prefix OR the same prefix but lower metric
                 if ((row->DestinationPrefix.PrefixLength > gw->DestinationPrefix.PrefixLength) || ((row->DestinationPrefix.PrefixLength == gw->DestinationPrefix.PrefixLength) && (metric < gw_metric)))
@@ -1347,6 +1350,51 @@ class AddRoute4Cmd : public Action
   private:
     WinCmd::Ptr cmd;
 };
+
+class AddRoute6Cmd : public Action
+{
+  public:
+    typedef RCPtr<AddRoute6Cmd> Ptr;
+
+    AddRoute6Cmd(const std::string &route_address,
+                 int prefix_length,
+                 DWORD iface_index,
+                 const std::string &iface_name,
+                 const std::string &gw_address,
+                 int metric,
+                 bool add)
+    {
+        std::ostringstream os;
+        os << "netsh interface ipv6 ";
+        if (add)
+            os << "add ";
+        else
+            os << "delete ";
+        os << "route " << route_address << "/" << std::to_string(prefix_length) << " ";
+        if (iface_index != DWORD(-1))
+            os << iface_index;
+        else
+            os << iface_name;
+        os << " " << gw_address << " ";
+        if (add && metric >= 0)
+            os << "metric=" << std::to_string(metric) << " ";
+        os << "store=active";
+        cmd.reset(new WinCmd(os.str()));
+    };
+
+    void execute(std::ostream &os) override
+    {
+        cmd->execute(os);
+    }
+
+    std::string to_string() const override
+    {
+        return cmd->to_string();
+    }
+
+  private:
+    WinCmd::Ptr cmd;
+};
 } // namespace TunNETSH
 
 namespace TunIPHELPER {
@@ -1399,6 +1447,76 @@ class AddRoute4Cmd : public Action
         fwd_row.DestinationPrefix.Prefix = sockaddr_inet(AF_INET, route_address);
         fwd_row.DestinationPrefix.PrefixLength = prefix_length;
         fwd_row.NextHop = sockaddr_inet(AF_INET, gw_address);
+
+        if (iface_index != DWORD(-1))
+            fwd_row.InterfaceIndex = iface_index;
+        else if (!iface_name.empty())
+        {
+            NET_LUID luid;
+            auto err = InterfaceLuid(iface_name, &luid);
+            if (err)
+                OPENVPN_THROW(tun_win_util, "Cannot convert interface name " << iface_name << " to LUID");
+            fwd_row.InterfaceLuid = luid;
+        }
+    };
+
+    void execute(std::ostream &os) override
+    {
+        os << os_.str() << std::endl;
+        DWORD res;
+        if (add)
+            res = CreateIpForwardEntry2(&fwd_row);
+        else
+            res = DeleteIpForwardEntry2(&fwd_row);
+        if (res)
+            os << "cannot modify route: error " << res << std::endl;
+    }
+
+    std::string to_string() const override
+    {
+        return os_.str();
+    }
+
+  private:
+    MIB_IPFORWARD_ROW2 fwd_row;
+    bool add;
+    std::ostringstream os_;
+};
+
+class AddRoute6Cmd : public Action
+{
+  public:
+    typedef RCPtr<AddRoute6Cmd> Ptr;
+
+    AddRoute6Cmd(const std::string &route_address,
+                 int prefix_length,
+                 DWORD iface_index,
+                 const std::string &iface_name,
+                 const std::string &gw_address,
+                 int metric,
+                 bool add)
+        : add(add)
+    {
+        os_ << "IPHelper: ";
+        if (add)
+            os_ << "add ";
+        else
+            os_ << "delete ";
+        os_ << "route " << route_address << "/" << std::to_string(prefix_length) << " ";
+        if (iface_index != DWORD(-1))
+            os_ << iface_index;
+        else
+            os_ << iface_name;
+        os_ << " " << gw_address << " metric=" << std::to_string(metric);
+
+        ZeroMemory(&fwd_row, sizeof(fwd_row));
+        fwd_row.ValidLifetime = 0xffffffff;
+        fwd_row.PreferredLifetime = 0xffffffff;
+        fwd_row.Protocol = (NL_ROUTE_PROTOCOL)MIB_IPPROTO_NETMGMT;
+        fwd_row.Metric = metric;
+        fwd_row.DestinationPrefix.Prefix = sockaddr_inet(AF_INET6, route_address);
+        fwd_row.DestinationPrefix.PrefixLength = prefix_length;
+        fwd_row.NextHop = sockaddr_inet(AF_INET6, gw_address);
 
         if (iface_index != DWORD(-1))
             fwd_row.InterfaceIndex = iface_index;

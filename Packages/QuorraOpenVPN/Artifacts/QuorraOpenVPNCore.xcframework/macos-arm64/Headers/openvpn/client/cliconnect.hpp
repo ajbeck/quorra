@@ -5,11 +5,9 @@
 //               packet compression.
 //
 //    Copyright (C) 2012- OpenVPN Inc.
-//    Modifications Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 //
 //    SPDX-License-Identifier: MPL-2.0 OR AGPL-3.0-only WITH openvpn3-openssl-exception
 //
-// Modifications Copyright 2026 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 
 // This file implements the top-level connection logic for an OpenVPN client
 // connection.  It is concerned with starting, stopping, pausing, and resuming
@@ -541,6 +539,12 @@ class ClientConnect : ClientProto::NotifyCallback,
                     break;
                 case Error::CERT_VERIFY_FAIL:
                     add_error_and_stop<ClientEvent::CertVerifyFail>(client.get());
+                    break;
+                case Error::SSL_CA_MD_TOO_WEAK:
+                    add_error_and_stop<ClientEvent::SSLCAMDTooWeak>(client.get());
+                    break;
+                case Error::SSL_CA_KEY_TOO_SMALL:
+                    add_error_and_stop<ClientEvent::SSLCAKeyTooSmall>(client.get());
                     break;
                 case Error::TLS_VERSION_MIN:
                     add_error_and_stop<ClientEvent::TLSVersionMinFail>(fatal_code);

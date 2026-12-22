@@ -54,7 +54,7 @@ ASIO_INLINE_NAMESPACE_BEGIN
  * @li Otherwise, <tt>require(E, P0)</tt> if <tt>N == 0</tt> and the expression
  *   <tt>require(E, P0)</tt> is a valid expression with overload resolution
  *   performed in a context that does not include the declaration of the
- *   <tt>require</tt> customization point object.
+ *   <tt>require</tt> customisation point object.
  *
  * @li Otherwise, <tt>(E).prefer(P0)</tt> if <tt>N == 0</tt> and the expression
  *   <tt>(E).prefer(P0)</tt> is a valid expression.
@@ -62,7 +62,7 @@ ASIO_INLINE_NAMESPACE_BEGIN
  * @li Otherwise, <tt>prefer(E, P0)</tt> if <tt>N == 0</tt> and the expression
  *   <tt>prefer(E, P0)</tt> is a valid expression with overload resolution
  *   performed in a context that does not include the declaration of the
- *   <tt>prefer</tt> customization point object.
+ *   <tt>prefer</tt> customisation point object.
  *
  * @li Otherwise, <tt>E</tt> if <tt>N == 0</tt>.
  *
@@ -548,6 +548,23 @@ struct can_prefer :
 template <typename T, typename... Properties>
 constexpr bool can_prefer_v
   = can_prefer<T, Properties...>::value;
+
+#endif // defined(ASIO_HAS_VARIABLE_TEMPLATES)
+
+template <typename T, typename... Properties>
+struct is_identity_prefer :
+  integral_constant<bool,
+    ASIO_VERSIONED_NAME(prefer_fn)::call_traits<
+      prefer_t, T, void(Properties...)>::overload
+        == ASIO_VERSIONED_NAME(prefer_fn)::identity>
+{
+};
+
+#if defined(ASIO_HAS_VARIABLE_TEMPLATES)
+
+template <typename T, typename... Properties>
+constexpr bool is_identity_prefer_v
+  = is_identity_prefer<T, Properties...>::value;
 
 #endif // defined(ASIO_HAS_VARIABLE_TEMPLATES)
 

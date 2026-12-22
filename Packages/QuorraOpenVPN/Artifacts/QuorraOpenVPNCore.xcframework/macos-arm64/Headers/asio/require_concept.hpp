@@ -32,7 +32,7 @@ ASIO_INLINE_NAMESPACE_BEGIN
 /// A customisation point that applies a concept-enforcing property to an
 /// object.
 /**
- * The name <tt>require_concept</tt> denotes a customization point object. The
+ * The name <tt>require_concept</tt> denotes a customisation point object. The
  * expression <tt>asio::require_concept(E, P)</tt> for some
  * subexpressions <tt>E</tt> and <tt>P</tt> (with types <tt>T =
  * decay_t<decltype(E)></tt> and <tt>Prop = decay_t<decltype(P)></tt>) is
@@ -53,7 +53,7 @@ ASIO_INLINE_NAMESPACE_BEGIN
  * @li Otherwise, <tt>require_concept(E, P)</tt> if the expression
  *   <tt>require_concept(E, P)</tt> is a valid expression with overload
  *   resolution performed in a context that does not include the declaration
- *   of the <tt>require_concept</tt> customization point object.
+ *   of the <tt>require_concept</tt> customisation point object.
  *
  * @li Otherwise, <tt>asio::require_concept(E, P)</tt> is ill-formed.
  */
@@ -314,6 +314,23 @@ struct can_require_concept :
 
 template <typename T, typename Property>
 constexpr bool can_require_concept_v = can_require_concept<T, Property>::value;
+
+#endif // defined(ASIO_HAS_VARIABLE_TEMPLATES)
+
+template <typename T, typename Property>
+struct is_identity_require_concept :
+  integral_constant<bool,
+    ASIO_VERSIONED_NAME(require_concept_fn)::call_traits<
+      require_concept_t, T, void(Property)>::overload
+        == ASIO_VERSIONED_NAME(require_concept_fn)::identity>
+{
+};
+
+#if defined(ASIO_HAS_VARIABLE_TEMPLATES)
+
+template <typename T, typename Property>
+constexpr bool is_identity_require_concept_v
+  = is_identity_require_concept<T, Property>::value;
 
 #endif // defined(ASIO_HAS_VARIABLE_TEMPLATES)
 

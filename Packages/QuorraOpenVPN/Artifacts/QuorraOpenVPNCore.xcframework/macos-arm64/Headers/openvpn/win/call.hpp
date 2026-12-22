@@ -19,6 +19,7 @@
 #include <knownfolders.h>
 
 #include <cstring>
+#include <string>
 
 #include <openvpn/common/uniqueptr.hpp>
 #include <openvpn/win/scoped_handle.hpp>
@@ -135,6 +136,15 @@ inline std::string call(const std::string &cmd)
     // wait for child to exit
     if (::WaitForSingleObject(process_hand(), INFINITE) == WAIT_FAILED)
         throw win_call("WaitForSingleObject failed on child process handle");
+
+    // Log the exit code of a failed command.
+    DWORD exit_code = 0;
+    if (::GetExitCodeProcess(process_hand(), &exit_code) && exit_code != 0)
+    {
+        if (!out.empty() && out.back() != '\n')
+            out += '\n';
+        out += "command exited with status " + std::to_string(exit_code) + "\n";
+    }
 
     return out;
 }
