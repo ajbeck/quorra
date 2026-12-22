@@ -9,6 +9,9 @@ import UniformTypeIdentifiers
 
 /// Owns Quorra's menu bar item and menu. The menu is rebuilt from the store each time it opens, and
 /// its rows follow the running models while it is open; what it says is decided by `MenuBarContent`.
+///
+/// AppKit opens submenus on hover, but never one without items. So a row's submenu is empty until
+/// the row is clicked, when AppKit opens it as soon as it is filled, and it is emptied when it closes.
 final class MenuBarController: NSObject, NSMenuDelegate {
     private let context: ModelContext
     private let presentationController: AppPresentationController
@@ -26,6 +29,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private let activity = MenuBarActivity()
     private var statusItem: NSStatusItem?
     private var updates: Task<Void, Never>?
+    private var openRow: NSMenuItem?
+    private var closedRow: (item: NSMenuItem, at: TimeInterval)?
 
     init(
         context: ModelContext,
@@ -73,18 +78,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     // MARK: - Menu
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        let snapshot = snapshot()
-        guard menu === self.menu else {
-            let id = menu.title
-            menu.items = MenuBarRenderer(perform: performMenuAction).items(
-                for: MenuBarContent.submenu(forItem: id, in: snapshot, activity: recentActivity(forItem: id, in: snapshot))
-            )
-            return
-        }
-        let groups = MenuBarContent.groups(for: snapshot)
-        rows.items = Dictionary(uniqueKeysWithValues: groups.joined().map { ($0.id, $0) })
-        menu.items = groups.flatMap { group in group.map(menuItem(for:)) + [.separator()] }
-            + MenuBarRenderer(perform: performMenuAction).items(for: MenuBarContent.appSections(for: snapshot))
+        guard menu === self.menu else { return }
+        let groups = MenuBarContent.groups(for: snapshot())
+        rows.items = Dictionary(uniqueKeysWithValues: (groups.joined() + [MenuBarContent.newItem]).map { ($0.id, $0) })
+        menu.items = groups.flatMap { group in group.map(menuItem(for:)) + [.separator()] } + [menuItem(for: MenuBarContent.newItem)]
+            + MenuBarRenderer(perform: performMenuAction).items(for: MenuBarContent.appSections)
     }
 
     func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
@@ -93,7 +91,15 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     func menuWillOpen(_ menu: NSMenu) {
-        guard menu === self.menu else { return }
+        guard menu === self.menu else {
+            // The keyboard has no hover to confuse with a click, so a key that opens submenus opens
+            // this one. It has to be filled here for the key to move into it: AppKit asks for an
+            // update only the first time the row is highlighted.
+            if isOpeningWithKeyboard, let row = self.menu.highlightedItem, row.submenu === menu {
+                openSubmenu(of: row, pressedAt: ProcessInfo.processInfo.systemUptime)
+            }
+            return
+        }
         activity.hasUnseenFailure = false
         activity.isMenuOpen = true
     }
@@ -101,7 +107,16 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     /// Messages last until the user has seen them, so one that arrives while the menu is closed is
     /// there the next time it opens.
     func menuDidClose(_ menu: NSMenu) {
-        guard menu === self.menu else { return }
+        guard menu === self.menu else {
+            guard let row = openRow, row.submenu === menu else { return }
+            openRow = nil
+            closedRow = (row, ProcessInfo.processInfo.systemUptime)
+            // When the whole menu closes, the chosen item still has to perform its action.
+            Task { if activity.isMenuOpen, openRow !== row { menu.removeAllItems() } }
+            return
+        }
+        openRow = nil
+        closedRow = nil
         activity.isMenuOpen = false
         activity.messages = [:]
         rows.highlightedID = nil
@@ -117,8 +132,29 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menuItem.view = MenuBarItemHostingView(id: item.id, model: rows) { [weak self] in
             guard let self, let action = rows.items[item.id]?.control?.action else { return }
             perform(action)
+        } openSubmenu: { [weak self, weak menuItem] pressedAt in
+            guard let self, let menuItem else { return }
+            openSubmenu(of: menuItem, pressedAt: pressedAt)
         }
         return menuItem
+    }
+
+    /// A press on a row whose submenu is open has already closed it, so that click has nothing left to do.
+    private func openSubmenu(of row: NSMenuItem, pressedAt: TimeInterval) {
+        guard let submenu = row.submenu, row !== openRow else { return }
+        if let closedRow, closedRow.item === row, closedRow.at >= pressedAt { return }
+        let id = submenu.title, snapshot = snapshot()
+        // One that was filled but never opened, as VoiceOver can ask for, would open on hover.
+        openRow?.submenu?.removeAllItems()
+        openRow = row
+        submenu.items = MenuBarRenderer(perform: performMenuAction).items(
+            for: MenuBarContent.submenu(forItem: id, in: snapshot, activity: recentActivity(forItem: id, in: snapshot))
+        )
+    }
+
+    private var isOpeningWithKeyboard: Bool {
+        guard let event = NSApplication.shared.currentEvent, event.type == .keyDown else { return false }
+        return event.specialKey.map([.rightArrow, .carriageReturn, .enter].contains) ?? (event.charactersIgnoringModifiers == " ")
     }
 
     private var performMenuAction: (MenuBarAction) -> Void {

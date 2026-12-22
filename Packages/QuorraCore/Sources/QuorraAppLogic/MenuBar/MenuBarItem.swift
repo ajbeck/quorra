@@ -1,11 +1,14 @@
 /// One of Quorra's things in the menu bar menu: what it is, how it is doing, and the one control
-/// that changes that. Everything else it can do is in its submenu.
+/// that changes that. Everything else it can do is in its submenu, which opens on a click.
 public struct MenuBarItem: Equatable, Sendable, Identifiable {
     public enum Kind: Equatable, Sendable, CaseIterable {
         case defaultEndpoint, endpoint, session, vpn, database
+        /// The New item. It looks like the standard items below it, so it has only a title.
+        case new
 
-        public var symbolName: String {
+        public var symbolName: String? {
             switch self {
+            case .new: nil
             case .defaultEndpoint: "laptopcomputer"
             case .endpoint: "antenna.radiowaves.left.and.right"
             case .session: "person.fill"
