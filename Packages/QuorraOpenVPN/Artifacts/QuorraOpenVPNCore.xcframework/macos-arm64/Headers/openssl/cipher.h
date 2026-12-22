@@ -37,6 +37,11 @@ OPENSSL_EXPORT const EVP_CIPHER *EVP_aes_256_ecb(void);
 OPENSSL_EXPORT const EVP_CIPHER *EVP_aes_256_cbc(void);
 OPENSSL_EXPORT const EVP_CIPHER *EVP_aes_256_ctr(void);
 OPENSSL_EXPORT const EVP_CIPHER *EVP_aes_256_ofb(void);
+
+// EVP_aes_256_xts returns an AES-256-XTS cipher. XTS does not support
+// streaming: the complete data unit must be supplied in one non-empty
+// |EVP_CipherUpdate| or |EVP_Cipher| call. Before processing another data unit,
+// callers must reinitialize the context with a new key or IV.
 OPENSSL_EXPORT const EVP_CIPHER *EVP_aes_256_xts(void);
 
 // EVP_aes_256_wrap implements AES-256 in Key Wrap mode. OpenSSL 1.1.1 required
@@ -64,6 +69,13 @@ const EVP_CIPHER *EVP_rc2_40_cbc(void);
 // Callers are advised that the maximum amount of data that can be encrypted
 // using chacha20-poly1305 is 256GB.
 OPENSSL_EXPORT const EVP_CIPHER *EVP_chacha20_poly1305(void);
+
+// EVP_chacha20 returns a cipher that implements the raw ChaCha20 stream cipher.
+// The IV is 16 bytes, interpreted as a 64-bit little-endian block counter
+// followed by a 64-bit nonce, matching OpenSSL. This cipher implementation is
+// added for compatibility; new code that needs an AEAD should use
+// |EVP_aead_chacha20_poly1305| instead.
+OPENSSL_EXPORT const EVP_CIPHER *EVP_chacha20(void);
 
 // EVP_get_cipherbynid returns the cipher corresponding to the given NID, or
 // NULL if no such cipher is known. Note using this function links almost every

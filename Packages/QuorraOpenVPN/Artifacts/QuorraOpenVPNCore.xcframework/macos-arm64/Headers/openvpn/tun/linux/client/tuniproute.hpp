@@ -258,6 +258,22 @@ struct TunMethods
             iface_up(iface_name, pull.mtu, create, destroy);
         iface_config(iface_name, -1, pull, rtvec, create, destroy);
 
+        // Add a host route to an IPv6 server via the original gateway when a
+        // pushed route-ipv6 covers the server address, as OpenVPN 2 does.
+        // Otherwise the tunnel captures its own transport. The
+        // redirect-gateway ipv6 case is handled below.
+        bool remote_ipv6_bypass_added = false;
+        if ((flags & TunConfigFlags::ADD_BYPASS_ROUTES) && local6 && pull.remote_ipv6_covered_by_added_route())
+        {
+            if (gw.v6.defined())
+            {
+                add_del_route(pull.remote_address.address, 128, gw.v6.addr().to_string(), gw.v6.dev(), R_ADD_SYS | R_IPv6, rtvec, create, destroy);
+                remote_ipv6_bypass_added = true;
+            }
+            else
+                OPENVPN_LOG("NOTE: cannot detect IPv6 gateway for bypass route to " << pull.remote_address.address);
+        }
+
         // Process Routes
         {
             for (const auto &route : pull.add_routes)
@@ -283,7 +299,14 @@ struct TunMethods
             {
                 if (route.ipv6)
                 {
-                    OPENVPN_LOG("NOTE: exclude IPv6 routes not supported yet"); // fixme
+                    // send excluded IPv6 traffic via the pre-VPN default gateway, like the IPv4 branch below
+                    if (!pull.block_ipv6)
+                    {
+                        if (gw.v6.defined())
+                            add_del_route(route.address, route.prefix_length, gw.v6.addr().to_string(), gw.v6.dev(), R_ADD_SYS | R_IPv6, rtvec, create, destroy);
+                        else
+                            OPENVPN_LOG("NOTE: cannot determine gateway for exclude IPv6 routes");
+                    }
                 }
                 else
                 {
@@ -312,7 +335,7 @@ struct TunMethods
             if (pull.reroute_gw.ipv6 && !pull.block_ipv6)
             {
                 // add bypass route
-                if ((flags & TunConfigFlags::ADD_BYPASS_ROUTES) && pull.remote_address.ipv6 && !(pull.reroute_gw.flags & RedirectGatewayFlags::RG_LOCAL) && gw.v4.defined())
+                if ((flags & TunConfigFlags::ADD_BYPASS_ROUTES) && pull.remote_address.ipv6 && !(pull.reroute_gw.flags & RedirectGatewayFlags::RG_LOCAL) && gw.v6.defined() && !remote_ipv6_bypass_added)
                     add_del_route(pull.remote_address.address, 128, gw.v6.addr().to_string(), gw.v6.dev(), R_ADD_SYS | R_IPv6, rtvec, create, destroy);
 
                 add_del_route("0000::", 1, local6->gateway, iface_name, R_ADD_ALL | R_IPv6, rtvec, create, destroy);

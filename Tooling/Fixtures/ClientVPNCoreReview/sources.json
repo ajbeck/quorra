@@ -1,56 +1,56 @@
 [
   {
-    "url": "https://codeload.github.com/OpenVPN/openvpn3/tar.gz/c0ff8b2c6efaf22e9229a6b926e7556dec14556e",
-    "sha256": "da57c6b8fc08158430c6e44d0b9df1a7d4ea1572fe9dee7ec5dcee050acee5ed",
+    "url": "https://codeload.github.com/OpenVPN/openvpn3/tar.gz/4f3bdef73245d4ee9e8216c5d65baccc9568f6ef",
+    "sha256": "522faf3f7485117423a9c398606062105c4453c11d4d5ebab45e7c209cc3a9ef",
     "id": "openvpn3",
     "archive": "openvpn3.tar.gz",
-    "version": "3.11.7",
-    "directory": "openvpn3-c0ff8b2c6efaf22e9229a6b926e7556dec14556e",
-    "revision": "c0ff8b2c6efaf22e9229a6b926e7556dec14556e"
+    "version": "3.11.8",
+    "directory": "openvpn3-4f3bdef73245d4ee9e8216c5d65baccc9568f6ef",
+    "revision": "4f3bdef73245d4ee9e8216c5d65baccc9568f6ef"
   },
   {
-    "url": "https://codeload.github.com/aws/aws-lc/tar.gz/fa9bc8d6f7cfb2cf849b247fb06bbbfc41ecc9d6",
-    "sha256": "7b1c746a69ae7b55ca0b46408593ee630de54909abbd15a18ebcfd110b931a32",
+    "url": "https://codeload.github.com/aws/aws-lc/tar.gz/99ba05918ab9a80159d7404f8aefc2c21fb668ed",
+    "sha256": "7580d3eae309b7215d3b73ac91f305c18bb87d82d854ed5b0846ad8e757b3e6e",
     "id": "aws-lc",
     "archive": "aws-lc.tar.gz",
-    "version": "5.11.0",
-    "directory": "aws-lc-fa9bc8d6f7cfb2cf849b247fb06bbbfc41ecc9d6",
-    "revision": "fa9bc8d6f7cfb2cf849b247fb06bbbfc41ecc9d6"
+    "version": "5.19.0",
+    "directory": "aws-lc-99ba05918ab9a80159d7404f8aefc2c21fb668ed",
+    "revision": "99ba05918ab9a80159d7404f8aefc2c21fb668ed"
   },
   {
-    "url": "https://codeload.github.com/chriskohlhoff/asio/tar.gz/8806a6803cde7054c3049d3666d3ec36786568c5",
-    "sha256": "ca7f6c14f2bf91e61c7e81fb693f2f8fc86f93e85520d5fc7fd035d0f666bb35",
+    "url": "https://codeload.github.com/chriskohlhoff/asio/tar.gz/b06b5eaf695e255bf3e3807a5596118615c76da6",
+    "sha256": "98b56b97c2a2ad6a7dc970228d181b75908daaef6fd7c60b1567ccad42342c2c",
     "id": "asio",
     "archive": "asio.tar.gz",
-    "version": "1.38.2",
-    "directory": "asio-8806a6803cde7054c3049d3666d3ec36786568c5",
-    "revision": "8806a6803cde7054c3049d3666d3ec36786568c5"
+    "version": "1.40.0",
+    "directory": "asio-b06b5eaf695e255bf3e3807a5596118615c76da6",
+    "revision": "b06b5eaf695e255bf3e3807a5596118615c76da6"
   },
   {
-    "url": "https://codeload.github.com/lz4/lz4/tar.gz/ebb370ca83af193212df4dcbadcc5d87bc0de2f0",
-    "sha256": "eb1a93e934d4fd29df6e2061ba0bf447568561764d758f4a5662c0e29370ffa9",
+    "url": "https://codeload.github.com/lz4/lz4/tar.gz/aa4647fad575d01a874aaaadcdbe8e6a40e072f5",
+    "sha256": "d3690dcdd05d0f6762e1494379f323cad6bc161e1fd0bff16ee3592cb4bd1ecb",
     "id": "lz4",
     "archive": "lz4.tar.gz",
-    "version": "1.10.0",
-    "directory": "lz4-ebb370ca83af193212df4dcbadcc5d87bc0de2f0",
-    "revision": "ebb370ca83af193212df4dcbadcc5d87bc0de2f0"
+    "version": "1.11.1",
+    "directory": "lz4-aa4647fad575d01a874aaaadcdbe8e6a40e072f5",
+    "revision": "aa4647fad575d01a874aaaadcdbe8e6a40e072f5"
   },
   {
     "id": "aws-patches",
-    "version": "3.11.5-aws-1",
+    "version": "3.11.8-aws-2",
     "revision": null,
-    "archive": "openvpn3-3.11.5-aws-1.tar.gz",
-    "directory": "openvpn3-3.11.5-aws-1",
-    "url": "https://amazon-source-code-downloads.s3.amazonaws.com/aws/clientvpn/openvpn3-3.11.5-aws-1.tar.gz",
-    "sha256": "f6518b63508de6ab63ff66f7fcaf1f4271373073f3cd477173e5dcbef39da3ab"
+    "archive": "openvpn3-3.11.8-aws-2.tar.gz",
+    "directory": ".",
+    "url": "https://amazon-source-code-downloads.s3.amazonaws.com/aws/clientvpn/openvpn3-3.11.8-aws-2.tar.gz",
+    "sha256": "e53476c4c0549f21579a118626bffc5b91c55c67b1e096ef52ed409f33cd0ae1"
   },
   {
     "id": "cmake",
-    "version": "4.4.4",
+    "version": "4.5.2",
     "revision": null,
-    "archive": "cmake-4.4.4-macos-universal.tar.gz",
-    "directory": "cmake-4.4.4-macos-universal",
-    "url": "https://github.com/Kitware/CMake/releases/download/v4.4.4/cmake-4.4.4-macos-universal.tar.gz",
-    "sha256": "4b7b73704b1db9b374e5c9ab8e17ac6148b817b6396ee75cd94a852cbac9d305"
+    "archive": "cmake-4.5.2-macos-universal.tar.gz",
+    "directory": "cmake-4.5.2-macos-universal",
+    "url": "https://github.com/Kitware/CMake/releases/download/v4.5.2/cmake-4.5.2-macos-universal.tar.gz",
+    "sha256": "55d0cc30ab949dfa074a84cce5b90b45554ed035e032cd6470bc8dae09e86778"
   }
 ]

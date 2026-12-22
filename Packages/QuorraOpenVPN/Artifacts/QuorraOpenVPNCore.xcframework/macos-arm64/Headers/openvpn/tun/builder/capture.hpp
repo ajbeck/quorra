@@ -564,6 +564,35 @@ class TunBuilderCapture : public TunBuilderBase, public RC<thread_unsafe_refcoun
         https_proxy.validate("https_proxy");
     }
 
+    /**
+     * Returns true if the server address is IPv6 and at least one pushed IPv6
+     * route contains it, i.e. the tunnel would capture its own transport.
+     *
+     * OpenVPN 2 adds a host route to the server via the original gateway in this
+     * case (route.c init_route_ipv6_list); the platform TunSetup code uses this to
+     * do the same for routes pushed with route-ipv6 (e.g. route-ipv6 ::/0).
+     */
+    bool remote_ipv6_covered_by_added_route() const
+    {
+        if (!remote_address.ipv6 || remote_address.address.empty() || block_ipv6)
+            return false;
+        try
+        {
+            const IP::Addr remote = IP::Addr::from_string(remote_address.address);
+            for (const auto &route : add_routes)
+            {
+                if (route.ipv6 && IP::Route(IP::Addr::from_string(route.address), route.prefix_length).contains(remote))
+                    return true;
+            }
+        }
+        catch (const std::exception &)
+        {
+            // An unparseable address can't be matched, so treat it as not covered:
+            // no host route (as before this change) rather than failing tun setup.
+        }
+        return false;
+    }
+
     std::string to_string() const
     {
         std::ostringstream os;

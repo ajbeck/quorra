@@ -261,18 +261,31 @@ class Setup : public SetupBase
                                  ActionList &add_cmds,
                                  ActionList &remove_cmds_bypass_gw)
     {
-        if (!ipv6)
+        if (!gw.defined())
         {
-            if (!gw.local_route())
-            {
-                add_cmds.add(new WinCmd("netsh interface ip add route " + route + "/32 " + to_string(gw.interface_index()) + ' ' + gw.gateway_address() + " store=active"));
-                remove_cmds_bypass_gw.add(new WinCmd("netsh interface ip delete route " + route + "/32 " + to_string(gw.interface_index()) + ' ' + gw.gateway_address() + " store=active"));
-            }
-            else
-            {
-                OPENVPN_LOG("Skip bypass route to " << route << ", route is local");
-            }
+            OPENVPN_LOG("Skip bypass route to " << route << ", no gateway found");
+            return;
         }
+
+        if (gw.local_route())
+        {
+            OPENVPN_LOG("Skip bypass route to " << route << ", route is local");
+            return;
+        }
+
+        // A host bypass route keeps the transport socket reachable when the
+        // pushed routes (redirect-gateway / block-ipv6) would otherwise capture
+        // the path to the server. This is required for both IPv4 and IPv6
+        // servers - with dco-win the transport socket lives in the kernel and
+        // relies entirely on this route, so a missing IPv6 bypass route makes
+        // the server address fall into the block-ipv6 blackhole.
+        const std::string proto = ipv6 ? "ipv6" : "ip";
+        const std::string prefix = ipv6 ? "/128" : "/32";
+        // A link-local gateway carries a zone suffix (fe80::1%12); netsh takes the interface separately, so drop it.
+        const std::string gw_addr = gw.gateway_address().substr(0, gw.gateway_address().find('%'));
+        const std::string route_args = route + prefix + " " + to_string(gw.interface_index()) + ' ' + gw_addr + " store=active";
+        add_cmds.add(new WinCmd("netsh interface " + proto + " add route " + route_args));
+        remove_cmds_bypass_gw.add(new WinCmd("netsh interface " + proto + " delete route " + route_args));
     }
 
   private:
@@ -467,7 +480,9 @@ class Setup : public SetupBase
                 // won't affect anything
                 create.add(new WinCmd("netsh interface ip set interface " + tap_index_name + " metric=9000"));
 
-                const std::string metric = route_metric_opt(pull, *local4, MT_IFACE);
+                // also set high metric on the rogue route itself, so it can't win if the interface
+                // metric is lowered before the route is deleted below
+                const std::string metric = " gwmetric=9000";
                 const std::string netmask = IPv4::Addr::netmask_from_prefix_len(local4->prefix_length).to_string();
                 const IP::Addr localaddr = IP::Addr::from_string(local4->address);
                 const IP::Addr remoteaddr = IP::Addr::from_string(local4->gateway);
@@ -536,6 +551,30 @@ class Setup : public SetupBase
             destroy.add(new WinCmd("netsh interface ipv6 delete route " + local6->gateway + '/' + to_string(local6->prefix_length) + ' ' + tap_index_name + ' ' + ipv6_next_hop + " store=active"));
         }
 
+        // Add a host route to an IPv6 server via the original gateway when a
+        // pushed route-ipv6 or redirect-gateway ipv6 covers the server address,
+        // as OpenVPN 2 does. Otherwise the tunnel captures its own transport.
+        // Added before the tunnel routes below.
+        if (pull.remote_address.ipv6 && !pull.block_ipv6
+            && (pull.remote_ipv6_covered_by_added_route()
+                || (pull.reroute_gw.ipv6 && !(pull.reroute_gw.flags & RedirectGatewayFlags::RG_LOCAL))))
+        {
+            // Unlike the IPv4 redirect-gateway path, don't fail the connection
+            // if the gateway can't be determined (BestGateway may also throw).
+            try
+            {
+                const Util::BestGateway gw{AF_INET6, pull.remote_address.address, tap.index};
+                if (gw.defined() || gw.local_route())
+                    add_bypass_route(gw, pull.remote_address.address, true, create, destroy);
+                else
+                    os << "NOTE: cannot find IPv6 gateway for bypass route to " << pull.remote_address.address << std::endl;
+            }
+            catch (const std::exception &e)
+            {
+                os << "NOTE: cannot find IPv6 gateway for bypass route to " << pull.remote_address.address << ": " << e.what() << std::endl;
+            }
+        }
+
         // Process Routes
         //
         // Usage: add route [prefix=]<IPv4 address>/<integer> [interface=]<string>
@@ -591,28 +630,56 @@ class Setup : public SetupBase
             const Util::BestGateway gw{AF_INET};
             if (gw.defined())
             {
-                bool ipv6_error = false;
                 for (auto &route : pull.exclude_routes)
                 {
+                    if (route.ipv6)
+                        continue;
+
                     int metric = pull.route_metric_default;
                     if (route.metric >= 0)
                         metric = route.metric;
 
-                    if (route.ipv6)
-                    {
-                        ipv6_error = true;
-                    }
-                    else
-                    {
-                        create.add(new TUNWINDOWS::AddRoute4Cmd(route.address, route.prefix_length, gw.interface_index(), "", gw.gateway_address(), metric, true));
-                        destroy.add(new TUNWINDOWS::AddRoute4Cmd(route.address, route.prefix_length, gw.interface_index(), "", gw.gateway_address(), metric, false));
-                    }
+                    create.add(new TUNWINDOWS::AddRoute4Cmd(route.address, route.prefix_length, gw.interface_index(), "", gw.gateway_address(), metric, true));
+                    destroy.add(new TUNWINDOWS::AddRoute4Cmd(route.address, route.prefix_length, gw.interface_index(), "", gw.gateway_address(), metric, false));
                 }
-                if (ipv6_error)
-                    os << "NOTE: exclude IPv6 routes not currently supported" << std::endl;
             }
             else
                 os << "NOTE: exclude routes error: cannot detect default gateway" << std::endl;
+
+            // send excluded IPv6 traffic via the pre-VPN IPv6 default gateway, like the IPv4 routes above
+            const bool has_ipv6_excludes = std::any_of(pull.exclude_routes.begin(), pull.exclude_routes.end(), [](const TunBuilderCapture::Route &r)
+                                                       { return r.ipv6; });
+            if (has_ipv6_excludes && !pull.block_ipv6)
+            {
+                // the lookup throws if the IPv6 routing table can't be read (e.g. no IPv6 stack),
+                // so treat that like "no gateway" and keep the connection up
+                std::unique_ptr<const Util::BestGateway> gw6;
+                try
+                {
+                    gw6.reset(new Util::BestGateway{AF_INET6});
+                }
+                catch (const std::exception &)
+                {
+                }
+
+                if (gw6 && gw6->defined())
+                {
+                    for (auto &route : pull.exclude_routes)
+                    {
+                        if (!route.ipv6)
+                            continue;
+
+                        int metric = pull.route_metric_default;
+                        if (route.metric >= 0)
+                            metric = route.metric;
+
+                        create.add(new TUNWINDOWS::AddRoute6Cmd(route.address, route.prefix_length, gw6->interface_index(), "", gw6->gateway_address(), metric, true));
+                        destroy.add(new TUNWINDOWS::AddRoute6Cmd(route.address, route.prefix_length, gw6->interface_index(), "", gw6->gateway_address(), metric, false));
+                    }
+                }
+                else
+                    os << "NOTE: cannot determine gateway for exclude IPv6 routes" << std::endl;
+            }
         }
 
         // Process IPv4 redirect-gateway
@@ -717,13 +784,15 @@ class Setup : public SetupBase
                     throw tun_win_setup("no applicable DNS server config found");
                 }
 
-                // To keep resolvers on loopback working, only split NRPT rules can be created
-                if (!allow_local_dns_resolvers || !split_domains.empty())
+                // NRPT DNS routing rules are not installed. DNS is steered to the
+                // tunnel interface by interface metric, and DNS leak protection is
+                // enforced by the WFP block below.
+                if (false)
                 {
                     create.add(new NRPT::ActionCreate(pid, split_domains, addresses, wide_search_domains, dnssec));
                     destroy.add(new NRPT::ActionDelete(pid));
                 }
-                else if (allow_local_dns_resolvers && pull.block_outside_dns)
+                else
                 {
                     // Set pushed DNS servers with the adapter. In case the local resolver
                     // doesn't work the VPN DNS resolvers will serve as a fallback
@@ -806,8 +875,10 @@ class Setup : public SetupBase
                     for (const auto &ip : server.addresses)
                         dserv.push_back(IP::Addr(ip.address).to_string());
 
-                    // To keep local resolvers working, only split rules must be created
-                    if (!allow_local_dns_resolvers || !split_domains.empty())
+                    // NRPT DNS routing rules are not installed. DNS is steered to the
+                    // tunnel interface by interface metric, and DNS leak protection is
+                    // enforced by WFP.
+                    if (false)
                     {
                         std::vector<std::wstring> wide_search_domains;
                         for (const auto &domain : pull.dns_options.search_domains)

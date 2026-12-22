@@ -8,8 +8,6 @@
 //
 //    SPDX-License-Identifier: MPL-2.0 OR AGPL-3.0-only WITH openvpn3-openssl-exception
 //
-// Modifications Copyright 2026 Amazon.com, Inc. or its affiliates. All Rights Reserved.
-//
 
 #ifndef OPENVPN_SSL_MSSPARMS_H
 #define OPENVPN_SSL_MSSPARMS_H

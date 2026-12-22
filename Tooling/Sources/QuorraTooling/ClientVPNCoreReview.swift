@@ -20,11 +20,15 @@ public enum ClientVPNCoreReview {
         "000-aws-lc-integration.patch", "001-support-saml.patch",
         "002-windows-tunbuilder-client.patch", "003-default-delay.patch",
         "004-fips-cipher-restriction.patch", "005-mssfix-default.patch",
-        "006-allow-static-keepalive-and-ping-exit.patch",
+        "006-allow-static-keepalive-and-ping-exit.patch", "007-remote-host-route-alias.patch",
+        "008-windows-disable-nrpt.patch", "009-windows-temp-default-route-metric.patch",
+        "010-ipv6-exclude-routes-windows.patch", "011-ipv6-exclude-routes-linux.patch",
+        "013-route-failure-reporting.patch", "014-ipv6-server-host-route.patch",
+        "015-log-negotiated-group.patch",
     ]
     /// AWS patches whose context no longer matches the pinned OpenVPN release.
     /// The fixture copy, with only that context updated, is applied in place of AWS's copy.
-    static let rebasedAWSPatches = ["001-support-saml.patch": "001-support-saml-3.11.7.patch"]
+    static let rebasedAWSPatches = ["001-support-saml.patch": "001-support-saml-3.11.8.patch"]
 
     static func sources(root: URL) throws -> [Source] {
         try JSONDecoder().decode([Source].self, from: read(root.appendingPathComponent("\(fixtureDirectory)/sources.json").path))
@@ -123,7 +127,7 @@ public enum ClientVPNCoreReview {
         let sdk = try Shell.text(["xcrun", "--show-sdk-path"])
         let compiler = try Shell.text(["xcrun", "clang", "--version"])
         let version = try Shell.text([cmake, "--version"])
-        try require(version.hasPrefix("cmake version 4.4.4\n"), "Unexpected CMake version.")
+        try require(version.hasPrefix("cmake version 4.5.2\n"), "Unexpected CMake version.")
         try write(compiler + "\n" + version + "\nSDK: " + sdk + "\n", output.appendingPathComponent("toolchain.txt").path)
 
         let ca = try read(root.appendingPathComponent("Packages/QuorraCore/Tests/DatabaseProxyTests/Fixtures/ProxyTLS/proxy-test-root.der").path)

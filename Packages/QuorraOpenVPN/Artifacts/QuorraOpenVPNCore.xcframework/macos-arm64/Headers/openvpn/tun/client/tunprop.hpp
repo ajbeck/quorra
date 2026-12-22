@@ -142,11 +142,11 @@ class TunProp
                 excludedRoutesOptions.add_item(Option{"route-ipv6", exRoute, "net_gateway"});
             }
 
-            add_routes(tb, excludedRoutesOptions, ipv, eer.get(), quiet);
+            add_routes(tb, excludedRoutesOptions, ipv, server_addr, eer.get(), quiet);
         }
         else
         {
-            add_routes(tb, opt, ipv, eer.get(), quiet);
+            add_routes(tb, opt, ipv, server_addr, eer.get(), quiet);
         }
 
 
@@ -433,9 +433,26 @@ class TunProp
             return true;
     }
 
+    // Resolve `remote_host` in the *network* field of a `route` directive to the
+    // connected server address, as OpenVPN 2 does in get_special_addr() (route.c).
+    static std::string resolve_route_network(const std::string &network,
+                                             const IP::Addr &server_addr)
+    {
+        if (network != "remote_host")
+            return network;
+
+        if (!server_addr.defined())
+            throw tun_prop_route_error("remote_host is undefined (no connected server address)");
+        if (server_addr.version() != IP::Addr::V4)
+            throw tun_prop_route_error("remote_host is not IPv4 (route is an IPv4-only directive)");
+
+        return server_addr.to_string();
+    }
+
     static void add_routes(TunBuilderBase *tb,
                            const OptionList &opt,
                            const IPVerFlags &ipv,
+                           const IP::Addr &server_addr,
                            EmulateExcludeRoute *eer,
                            const bool quiet)
     {
@@ -450,7 +467,8 @@ class TunProp
                     const Option &o = opt[*i];
                     try
                     {
-                        const IP::AddrMaskPair pair = IP::AddrMaskPair::from_string(o.get(1, 256), o.get_optional(2, 256), "route");
+                        const std::string network = resolve_route_network(o.get(1, 256), server_addr);
+                        const IP::AddrMaskPair pair = IP::AddrMaskPair::from_string(network, o.get_optional(2, 256), "route");
                         const int metric = o.get_num<int>(4, -1, 0, MAX_ROUTE_METRIC);
                         if (!pair.is_canonical())
                             throw tun_prop_error("route is not canonical");

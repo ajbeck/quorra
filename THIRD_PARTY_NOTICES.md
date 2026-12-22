@@ -40,11 +40,11 @@ The packet tunnel links a static OpenVPN core built from the sources below. Thei
 
 | Component | Version | Licence | Source |
 | --- | --- | --- | --- |
-| OpenVPN 3 | 3.11.7 | MPL-2.0 | https://github.com/OpenVPN/openvpn3 |
-| AWS modifications to OpenVPN 3 | 3.11.5-aws-1 | MPL-2.0 | https://amazon-source-code-downloads.s3.amazonaws.com/aws/clientvpn/openvpn3-3.11.5-aws-1.tar.gz |
-| AWS-LC | 5.11.0 | Apache-2.0, ISC and others (see `AWS-LC.txt`) | https://github.com/aws/aws-lc |
-| Asio | 1.38.2 | BSL-1.0 | https://github.com/chriskohlhoff/asio |
-| LZ4 library | 1.10.0 | BSD-2-Clause | https://github.com/lz4/lz4 |
+| OpenVPN 3 | 3.11.8 | MPL-2.0 | https://github.com/OpenVPN/openvpn3 |
+| AWS modifications to OpenVPN 3 | 3.11.8-aws-2 | MPL-2.0 | https://amazon-source-code-downloads.s3.amazonaws.com/aws/clientvpn/openvpn3-3.11.8-aws-2.tar.gz |
+| AWS-LC | 5.19.0 | Apache-2.0, ISC and others (see `AWS-LC.txt`) | https://github.com/aws/aws-lc |
+| Asio | 1.40.0 | BSL-1.0 | https://github.com/chriskohlhoff/asio |
+| LZ4 library | 1.11.1 | BSD-2-Clause | https://github.com/lz4/lz4 |
 
 ## Upstream Notices
 

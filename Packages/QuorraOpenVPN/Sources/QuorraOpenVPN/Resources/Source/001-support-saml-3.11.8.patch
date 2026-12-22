@@ -1,4 +1,4 @@
-# Quorra: AWS's 001-support-saml.patch from openvpn3-3.11.5-aws-1, rebased onto OpenVPN 3.11.7.
+# Quorra: AWS's 001-support-saml.patch from openvpn3-3.11.8-aws-2, rebased onto OpenVPN 3.11.8.
 # Only the trailing context of the APP_MSG_MAX hunk in openvpn/ssl/proto.hpp differs from AWS's copy.
 # =============================================================================
 # SAML Support Patch for OpenVPN 3
