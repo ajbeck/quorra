@@ -197,19 +197,30 @@ final class AppRuntimeCoordinator {
     }
 
     func signIn(to sessionName: String) {
-        guard let session = try? IdentityStore.session(named: sessionName, in: modelContext),
-              let startURL = URL(string: session.startURL) else { return }
+        Task { await signInAndWait(to: sessionName) }
+    }
 
-        let region = session.region
-        let scopes = session.registrationScopes
-        Task {
-            await credentialsModel.signIn(
-                sessionName: sessionName,
-                startUrl: startURL,
-                region: region,
-                scopes: scopes
-            )
+    /// Signs in and returns how it ended, joining a sign-in to the session that is already under way.
+    @discardableResult
+    func signInAndWait(to sessionName: String) async -> CredentialsSignInResult {
+        if credentialsModel.inFlight[sessionName] != nil || credentialsModel.status[sessionName] == .signingIn {
+            openAuthenticationPage(for: sessionName)
+            let progress = Observations { [credentialsModel] in
+                credentialsModel.inFlight[sessionName] != nil || credentialsModel.status[sessionName] == .signingIn
+            }
+            for await isSigningIn in progress where !isSigningIn { break }
+            if let error = credentialsModel.lastError[sessionName] { return .failed(error) }
+            if case .signedIn = credentialsModel.status[sessionName] { return .succeeded }
+            return .cancelled
         }
+        guard let session = try? IdentityStore.session(named: sessionName, in: modelContext),
+              let startURL = URL(string: session.startURL) else { return .cancelled }
+        return await credentialsModel.signIn(
+            sessionName: sessionName,
+            startUrl: startURL,
+            region: session.region,
+            scopes: session.registrationScopes
+        )
     }
 
     func startEndpoint(_ definition: IMDSEndpointDefinition) async throws {

@@ -216,7 +216,7 @@ private struct DatabaseConnectionLogCard: View {
                             Image(systemName: entry.level == "error" ? "xmark.octagon.fill" : entry.level == "warning" ? "exclamationmark.triangle.fill" : "circle.fill")
                                 .font(.caption2)
                                 .foregroundStyle(entry.level == "error" ? Color.red : entry.level == "warning" ? Color.orange : Color.secondary)
-                            Text(Self.title(entry.event))
+                            Text(entry.title)
                             if let failureCode = entry.failureCode {
                                 Text(failureCode)
                                     .font(.caption.monospaced())
@@ -238,9 +238,11 @@ private struct DatabaseConnectionLogCard: View {
             }
         }
     }
+}
 
+extension DatabaseConnectionLogEntry {
     /// `endpointCheckingUpstream` reads as "Endpoint checking upstream".
-    static func title(_ event: String) -> String {
+    var title: String {
         let words = event.replacing(/([a-z])([A-Z])/) { "\($0.output.1) \($0.output.2.lowercased())" }
         return words.prefix(1).uppercased() + words.dropFirst()
     }

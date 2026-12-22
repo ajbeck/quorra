@@ -4,8 +4,12 @@ import SwiftData
 @main
 struct quorraApp: App {
     @NSApplicationDelegateAdaptor(AppLifecycleDelegate.self) private var appDelegate
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
 
     var body: some Scene {
+        let _ = appDelegate.sceneActions.update(openWindow: openWindow, openSettings: openSettings)
+
         Window("Quorra", id: QuorraSceneID.mainWindow) {
             RootView()
                 .environment(appDelegate.appModel)
@@ -38,23 +42,6 @@ struct quorraApp: App {
                     appDelegate.appUpdater.checkForUpdates()
                 }
             }
-        }
-
-        MenuBarExtra {
-            QuorraMenuBarView(
-                appUpdater: appDelegate.appUpdater,
-                presentationController: appDelegate.presentationController,
-                runtimeCoordinator: appDelegate.runtimeCoordinator,
-                imdsModel: appDelegate.imdsModel,
-                credentialsModel: appDelegate.credentialsModel,
-                databaseModel: appDelegate.databaseModel,
-                clientVPNController: appDelegate.clientVPNController,
-                clientVPNSecrets: appDelegate.clientVPNSecrets,
-                notificationCoordinator: appDelegate.notificationCoordinator
-            )
-            .modelContainer(appDelegate.metadataContainer)
-        } label: {
-            QuorraMenuBarLabel(runtimeCoordinator: appDelegate.runtimeCoordinator)
         }
 
         Settings {
