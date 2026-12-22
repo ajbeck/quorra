@@ -5,6 +5,7 @@ import IAMIdentityCenter
 import Observation
 import QuorraAppLogic
 import SwiftData
+import UniformTypeIdentifiers
 
 /// Owns Quorra's menu bar item and menu. The menu is rebuilt from the store each time it opens, and
 /// its rows follow the running models while it is open; what it says is decided by `MenuBarContent`.
@@ -83,7 +84,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let groups = MenuBarContent.groups(for: snapshot)
         rows.items = Dictionary(uniqueKeysWithValues: groups.joined().map { ($0.id, $0) })
         menu.items = groups.flatMap { group in group.map(menuItem(for:)) + [.separator()] }
-            + MenuBarRenderer(perform: performMenuAction).items(for: MenuBarContent.appSections)
+            + MenuBarRenderer(perform: performMenuAction).items(for: MenuBarContent.appSections(for: snapshot))
     }
 
     func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
@@ -354,6 +355,17 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         case .showDatabase(let id):
             show(.databaseConnection(id: id))
 
+        case .new(let object):
+            openForm(object.form)
+        case .importVPN:
+            chooseFile(.openVPNProfile) { .importVPN($0) }
+        case .importDatabase:
+            chooseFile(.json) { .importDatabase($0) }
+        case .edit(let object):
+            openForm(object.form)
+        case .delete(let object):
+            confirmDeletion(of: object)
+
         case .openQuorra:
             menu.cancelTracking()
             presentMainWindow()
@@ -363,6 +375,52 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             NSApplication.shared.activate()
         case .quit:
             presentationController.terminate()
+        }
+    }
+
+    private func openForm(_ form: QuorraForm) {
+        presentationController.prepareForInteractivePresentation()
+        sceneActions.openForm(form)
+        NSApplication.shared.activate()
+    }
+
+    private func chooseFile(_ type: UTType, _ form: @escaping (URL) -> QuorraForm) {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [type]
+        NSApplication.shared.activate()
+        panel.begin { [weak self] response in
+            guard response == .OK, let url = panel.url else { return }
+            self?.openForm(form(url))
+        }
+    }
+
+    private func confirmDeletion(of object: MenuBarAction.Object) {
+        guard let item = listItem(for: object) else { return }
+        let alert = NSAlert()
+        alert.messageText = item.deletionTitle
+        alert.informativeText = item.deletionMessage
+        alert.addButton(withTitle: item.deletionButtonTitle).hasDestructiveAction = true
+        alert.addButton(withTitle: "Cancel")
+        NSApplication.shared.activate()
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        let deletion = ObjectDeletion(
+            modelContext: context, imdsModel: imdsModel, databaseModel: databaseModel, vpnController: clientVPNController, vpnSecrets: clientVPNSecrets
+        )
+        attempt(object.itemID) { try await deletion.delete(item) }
+    }
+
+    private func listItem(for object: MenuBarAction.Object) -> ObjectListItem? {
+        switch object {
+        case .session(let name):
+            (try? IdentityStore.session(named: name, in: context)).map { .session(SessionListItem($0)) }
+        case .profile(let name):
+            profile(name).map { .profile(ProfileListItem($0)) }
+        case .endpoint(let id):
+            endpoint(id).map { .imds(IMDSEndpointListItem($0, state: imdsModel.state(forEndpointID: id))) }
+        case .vpn(let id):
+            vpn(id).map { .clientVPN(ClientVPNListItem($0, status: clientVPNController.status(for: $0.stableID))) }
+        case .database(let id):
+            database(id).map { .databaseConnection(DatabaseConnectionListItem($0, state: databaseModel.status(for: $0.stableID).state)) }
         }
     }
 
@@ -383,7 +441,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     private func connectVPN(_ id: String, signInAgain: Bool) {
-        guard let profile = fetch(sortedBy: \ClientVPNProfileDefinition.name).first(where: { $0.stableIDString == id }) else { return }
+        guard let profile = vpn(id) else { return }
         attempt(MenuBarContent.vpnItemID(id)) { [clientVPNController, clientVPNSecrets] in
             try await clientVPNController.connect(profile, secrets: clientVPNSecrets, signInAgain: signInAgain)
         }
@@ -458,6 +516,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         fetch(sortedBy: \IMDSEndpointDefinition.name).first { $0.stableIDString == id }
     }
 
+    private func vpn(_ id: String) -> ClientVPNProfileDefinition? {
+        fetch(sortedBy: \ClientVPNProfileDefinition.name).first { $0.stableIDString == id }
+    }
+
     private func database(_ id: String) -> DatabaseConnectionDefinition? {
         fetch(sortedBy: \DatabaseConnectionDefinition.name).first { $0.stableIDString == id }
     }
@@ -500,6 +562,41 @@ private final class MenuBarActivity {
             try? await Task.sleep(for: .seconds(1.2))
             guard !Task.isCancelled else { return }
             isConfirming = false
+        }
+    }
+}
+
+private extension MenuBarAction.NewObject {
+    var form: QuorraForm {
+        switch self {
+        case .session: .newSession
+        case .profile: .newProfile
+        case .endpoint: .newEndpoint
+        case .database: .newDatabase
+        case .databaseCredential: .newDatabaseCredential
+        }
+    }
+}
+
+private extension MenuBarAction.Object {
+    var form: QuorraForm {
+        switch self {
+        case .session(let name): .editSession(name)
+        case .profile(let name): .editProfile(name)
+        case .endpoint(let id): .editEndpoint(id)
+        case .vpn(let id): .editVPN(id)
+        case .database(let id): .editDatabase(id)
+        }
+    }
+
+    /// The menu item that shows a message about this object. Profiles are listed under this Mac's.
+    var itemID: String {
+        switch self {
+        case .session(let name): MenuBarContent.sessionItemID(name)
+        case .profile: MenuBarContent.endpointItemID(DefaultIMDSEndpoint.stableIDString)
+        case .endpoint(let id): MenuBarContent.endpointItemID(id)
+        case .vpn(let id): MenuBarContent.vpnItemID(id)
+        case .database(let id): MenuBarContent.databaseItemID(id)
         }
     }
 }

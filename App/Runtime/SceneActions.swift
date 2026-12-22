@@ -15,6 +15,11 @@ final class SceneActions {
         openWindow?(id: QuorraSceneID.mainWindow)
     }
 
+    /// Opens a form in a window of its own, or brings it forward when it is already open.
+    func openForm(_ form: QuorraForm) {
+        openWindow?(id: QuorraSceneID.form, value: form)
+    }
+
     func showSettings() {
         openSettings?()
     }

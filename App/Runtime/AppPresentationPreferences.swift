@@ -6,4 +6,5 @@ enum AppPresentationPreferences {
 
 enum QuorraSceneID {
     static let mainWindow = "main"
+    static let form = "form"
 }

@@ -19,15 +19,32 @@ public enum MenuBarContent {
     }
 
     /// The items below the groups, which belong to Quorra itself.
-    public static let appSections = [
-        MenuBarSection(rows: [
-            MenuBarRow("Settings…", shortcut: ",", action: .openSettings),
-            MenuBarRow("Open Quorra", shortcut: "o", action: .openQuorra),
-        ]),
-        MenuBarSection(rows: [
-            MenuBarRow("Quit Quorra", shortcut: "q", action: .quit),
-        ]),
-    ]
+    public static func appSections(for snapshot: MenuBarSnapshot) -> [MenuBarSection] {
+        let new = [
+            MenuBarSection(rows: [
+                MenuBarRow("Session…", action: .new(.session)),
+                // A profile belongs to a session, and an endpoint serves a profile.
+                MenuBarRow("Profile…", action: snapshot.sessions.isEmpty ? nil : .new(.profile)),
+                MenuBarRow("Endpoint…", action: snapshot.profileChoices.isEmpty ? nil : .new(.endpoint)),
+                MenuBarRow("Database…", action: .new(.database)),
+                MenuBarRow("Database Credential…", action: .new(.databaseCredential)),
+            ]),
+            MenuBarSection(rows: [
+                MenuBarRow("Import VPN Profile…", action: .importVPN),
+                MenuBarRow("Import Database…", action: .importDatabase),
+            ]),
+        ]
+        return [
+            MenuBarSection(rows: [
+                MenuBarRow("New", submenu: new),
+                MenuBarRow("Settings…", shortcut: ",", action: .openSettings),
+                MenuBarRow("Open Quorra", shortcut: "o", action: .openQuorra),
+            ]),
+            MenuBarSection(rows: [
+                MenuBarRow("Quit Quorra", shortcut: "q", action: .quit),
+            ]),
+        ]
+    }
 
     /// What an item can do besides its control. After any explanation too long for its row, the
     /// control comes first here too, so that the keyboard and VoiceOver reach it as an ordinary menu item. `activity` is newest first.
@@ -130,7 +147,7 @@ public enum MenuBarContent {
             controlSection(item, turnOff: .stopEndpoint(endpoint.id)),
             MenuBarSection(rows: details),
             MenuBarSection(isDefault ? "Use on This Mac" : "Serve", rows: profiles),
-            show(.showEndpoint(endpoint.id)),
+            isDefault ? show(.showEndpoint(endpoint.id)) : manage(.endpoint(endpoint.id), show: .showEndpoint(endpoint.id)),
         ]
     }
 
@@ -148,7 +165,7 @@ public enum MenuBarContent {
                 copy("Copy Access Key", .accessKey), copy("Copy Secret Key", .secretKey), copy("Copy Session Token", .sessionToken),
             ]),
             MenuBarSection(rows: [MenuBarRow("Renew Credentials", action: .renewCredentials(profile: name))]),
-            show(.showProfile(name)),
+            manage(.profile(name), show: .showProfile(name)),
         ]
     }
 
@@ -202,7 +219,7 @@ public enum MenuBarContent {
         case .expired, .signedOut:
             rows = [signIn]
         }
-        return [MenuBarSection(rows: rows), show(.showSession(session.name))]
+        return [MenuBarSection(rows: rows), manage(.session(session.name), show: .showSession(session.name))]
     }
 
     // MARK: - VPNs
@@ -243,7 +260,12 @@ public enum MenuBarContent {
         if vpn.hasSavedSignIn, !vpn.status.isActive, vpn.status != .blocked {
             details.append(MenuBarRow("Sign In Again…", action: .signInToVPNAgain(vpn.id)))
         }
-        return [controlSection(item(for: vpn, in: snapshot)), MenuBarSection(rows: details), show(.showVPN(vpn.id))]
+        // A database that names this VPN keeps it from being deleted.
+        let isUsed = snapshot.databases.contains { $0.vpnID == vpn.id }
+        return [
+            controlSection(item(for: vpn, in: snapshot)), MenuBarSection(rows: details),
+            manage(.vpn(vpn.id), canDelete: !isUsed, show: .showVPN(vpn.id)),
+        ]
     }
 
     /// The saved VPN holding the one tunnel macOS runs.
@@ -311,7 +333,11 @@ public enum MenuBarContent {
         let canStart = item.control?.action == .startDatabase(database.id)
         details.append(MenuBarRow("Test Connection", action: canStart ? .testDatabase(database.id) : nil))
         details.append(activityRow("Recent Activity", activity))
-        return [controlSection(item, turnOff: .stopDatabase(database.id)), MenuBarSection(rows: details), show(.showDatabase(database.id))]
+        let isStopped = !database.isWorking && [.stopped, .failed].contains(database.status.state)
+        return [
+            controlSection(item, turnOff: .stopDatabase(database.id)), MenuBarSection(rows: details),
+            manage(.database(database.id), canEdit: isStopped, show: .showDatabase(database.id)),
+        ]
     }
 
     // MARK: - Shared
@@ -362,6 +388,13 @@ public enum MenuBarContent {
 
     private static func show(_ action: MenuBarAction) -> MenuBarSection {
         MenuBarSection(rows: [MenuBarRow("Show in Quorra", action: action)])
+    }
+
+    private static func manage(_ object: MenuBarAction.Object, canEdit: Bool = true, canDelete: Bool = true, show action: MenuBarAction) -> MenuBarSection {
+        MenuBarSection(rows: [
+            MenuBarRow("Edit…", action: canEdit ? .edit(object) : nil),
+            MenuBarRow("Delete…", action: canDelete ? .delete(object) : nil),
+        ] + show(action).rows)
     }
 
     private static func favoritesFirst<Value>(_ values: [Value], _ isFavorite: (Value) -> Bool) -> [Value] {

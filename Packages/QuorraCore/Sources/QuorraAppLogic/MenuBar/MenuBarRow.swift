@@ -42,6 +42,15 @@ public enum MenuBarAction: Equatable, Sendable {
         case environment(CredentialShell), accessKey, secretKey, sessionToken
     }
 
+    /// Something the user can add, edit or delete from the menu.
+    public enum Object: Equatable, Sendable {
+        case session(String), profile(String), endpoint(String), vpn(String), database(String)
+    }
+
+    public enum NewObject: Equatable, Sendable, CaseIterable {
+        case session, profile, endpoint, database, databaseCredential
+    }
+
     case startEndpoint(String), stopEndpoint(String), restartEndpoint(String), repairDefaultEndpoint
     case serveProfile(String, endpoint: String)
     case copyCredentials(CredentialPart, profile: String), renewCredentials(profile: String)
@@ -50,5 +59,6 @@ public enum MenuBarAction: Equatable, Sendable {
     case startDatabase(String), stopDatabase(String), testDatabase(String), copyDatabasePassword(String)
     case copy(String)
     case showProfile(String), showEndpoint(String), showSession(String), showVPN(String), showDatabase(String)
+    case new(NewObject), importVPN, importDatabase, edit(Object), delete(Object)
     case openQuorra, openSettings, quit
 }
