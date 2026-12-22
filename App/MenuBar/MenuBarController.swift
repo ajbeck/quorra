@@ -154,7 +154,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private var isOpeningWithKeyboard: Bool {
         guard let event = NSApplication.shared.currentEvent, event.type == .keyDown else { return false }
-        return event.specialKey.map([.rightArrow, .carriageReturn, .enter].contains) ?? (event.charactersIgnoringModifiers == " ")
+        guard let key = event.specialKey else { return event.charactersIgnoringModifiers == " " }
+        return key == .rightArrow || key == .carriageReturn || key == .enter
     }
 
     private var performMenuAction: (MenuBarAction) -> Void {
