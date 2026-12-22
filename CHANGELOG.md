@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.3.0](https://github.com/ajbeck/quorra/compare/v1.2.0...v1.3.0) (2026-12-22)
+
+
+### Features
+
+* **menubar:** add, edit and delete from the menu bar ([#112](https://github.com/ajbeck/quorra/issues/112)) ([d13e207](https://github.com/ajbeck/quorra/commit/d13e2073adca7bb280791b756c648af35a13e4d6))
+* **menubar:** operate Quorra from an AppKit menu with switches ([#110](https://github.com/ajbeck/quorra/issues/110)) ([925d210](https://github.com/ajbeck/quorra/commit/925d210a8e1c8456ba6eff98c99086e1544625a5))
+
+
+### Bug Fixes
+
+* **vpn:** update the OpenVPN core to 3.11.8 ([#114](https://github.com/ajbeck/quorra/issues/114)) ([966cbf7](https://github.com/ajbeck/quorra/commit/966cbf735c7232c953be3f6860088559de9e141f))
+
 ## [1.2.0](https://github.com/ajbeck/quorra/compare/v1.1.0...v1.2.0) (2026-10-12)
 
 
