@@ -13,6 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
+  actions: read
   contents: read
   pull-requests: read
 
@@ -23,6 +24,7 @@ jobs:
     timeout-minutes: 2
     outputs:
       run-tests: ${{ steps.classify.outputs.run-tests }}
+      tree: ${{ steps.classify.outputs.tree }}
 
     steps:
       - name: Decide whether application tests are required
@@ -31,7 +33,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPOSITORY_ID: ${{ github.repository_id }}
         run: |
+          # A squash merge is a new commit with the same files as the pull request, so passes are
+          # recorded by Git tree. Runs from forks could record anything, so theirs don't count.
+          tree="$(gh api "repos/$GH_REPO/git/commits/$GITHUB_SHA" --jq '.tree.sha')"
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+
+          passes="$(gh api "repos/$GH_REPO/actions/artifacts?name=validated-$tree&per_page=100" \
+            --jq "[.artifacts[] | select((.expired | not) and .workflow_run.head_repository_id == $REPOSITORY_ID)] | length")"
+
+          if (( passes > 0 )); then
+            echo "These files have already passed validation (tree $tree)."
+            echo 'run-tests=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           if [[ '${{ github.event_name }}' != 'pull_request' ]]; then
             echo 'run-tests=true' >> "$GITHUB_OUTPUT"
             exit 0
@@ -74,8 +91,12 @@ jobs:
     steps:
       - name: Validate Conventional Commit title
         env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
+          # Read now rather than from the event, so rerunning this job sees a corrected title.
+          PR_TITLE="$(gh pr view "$PR_NUMBER" --json title --jq '.title')"
           pattern='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([^)]+\))?!?: .+'
 
           if [[ "$PR_TITLE" =~ $pattern ]]; then
@@ -90,7 +111,8 @@ jobs:
   test:
     name: ${{ matrix.name }}
     needs: changes
-    if: ${{ needs.changes.outputs.run-tests == 'true' }}
+    # Pull requests restore the caches main saves, so main still checks that they exist.
+    if: ${{ needs.changes.outputs.run-tests == 'true' || github.event_name == 'push' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     strategy:
@@ -121,6 +143,7 @@ jobs:
         id: swift-package-repository-cache
         uses: actions/cache/restore@v6
         with:
+          lookup-only: ${{ needs.changes.outputs.run-tests != 'true' }}
           path: ${{ steps.xcode.outputs.package_cache_path }}
           key: >-
             ${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.version }}-quorra-package-repositories-v1-${{ hashFiles('Quorra.xcworkspace/xcshareddata/swiftpm/Package.resolved', 'Packages/QuorraCore/Package.swift') }}
@@ -131,19 +154,24 @@ jobs:
         id: validation-build-cache
         uses: actions/cache/restore@v6
         with:
+          lookup-only: ${{ needs.changes.outputs.run-tests != 'true' }}
           path: ${{ steps.xcode.outputs.derived_data_path }}
           key: >-
             ${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.version }}-quorra-derived-data-${{ hashFiles('Quorra.xcworkspace/xcshareddata/swiftpm/Package.resolved', 'quorra.xcodeproj/project.pbxproj', 'Packages/QuorraCore/Package.swift') }}
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.version }}-quorra-derived-data-
 
-      - name: Build and test
+      - name: Build and test, or only build when the caches are missing
+        if: >-
+          ${{ needs.changes.outputs.run-tests == 'true' ||
+              steps.swift-package-repository-cache.outputs.cache-hit != 'true' ||
+              steps.validation-build-cache.outputs.cache-hit != 'true' }}
         env:
           DERIVED_DATA_PATH: ${{ steps.xcode.outputs.derived_data_path }}
           PACKAGE_CACHE_PATH: ${{ steps.xcode.outputs.package_cache_path }}
           SOURCE_PACKAGES_PATH: ${{ steps.xcode.outputs.source_packages_path }}
         run: >-
-          xcodebuild test
+          xcodebuild ${{ needs.changes.outputs.run-tests == 'true' && 'test' || 'build-for-testing' }}
           -workspace Quorra.xcworkspace
           -scheme QuorraApp
           -testPlan quorra
@@ -208,12 +236,12 @@ jobs:
           RUN_TESTS: ${{ needs.changes.outputs.run-tests }}
           TEST_RESULT: ${{ needs.test.result }}
         run: |
-          if [[ "$RUN_TESTS" == 'false' ]]; then
-            echo 'Application tests are not required for a release-metadata-only pull request.'
+          if [[ "$RUN_TESTS" == 'false' && "$TEST_RESULT" == 'skipped' ]]; then
+            echo 'Application tests are not required: these files already passed, or only release metadata changed.'
             exit 0
           fi
 
-          if [[ "$RUN_TESTS" != 'true' ]]; then
+          if [[ "$RUN_TESTS" != 'true' && "$RUN_TESTS" != 'false' ]]; then
             echo '::error::Application change classification did not complete successfully.'
             exit 1
           fi
@@ -225,3 +253,13 @@ jobs:
 
           echo "::error::Application test jobs ended with result: $TEST_RESULT"
           exit 1
+
+      - name: Write validation record
+        run: echo '${{ needs.changes.outputs.tree }}' > "$RUNNER_TEMP/validated-tree"
+
+      - name: Record that these files passed
+        uses: actions/upload-artifact@v7
+        with:
+          name: validated-${{ needs.changes.outputs.tree }}
+          path: ${{ runner.temp }}/validated-tree
+          retention-days: 90
