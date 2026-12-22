@@ -38,7 +38,7 @@ jobs:
 
     env:
       # Matches the version developers run locally and the one in release.yml.
-      HUGO_VERSION: 0.165.0
+      HUGO_VERSION: 0.172.4
       HUGO_ENVIRONMENT: production
       TZ: Europe/London
 

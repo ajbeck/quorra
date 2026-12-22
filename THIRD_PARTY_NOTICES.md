@@ -7,32 +7,32 @@ available under the Apache License, Version 2.0; a copy is included in
 
 | Package | Version | Source |
 | --- | --- | --- |
-| async-http-client | 1.33.1 | https://github.com/swift-server/async-http-client |
-| aws-crt-swift | 0.58.1 | https://github.com/awslabs/aws-crt-swift |
-| aws-sdk-swift | 1.7.1 | https://github.com/awslabs/aws-sdk-swift |
-| smithy-swift | 0.207.0 | https://github.com/smithy-lang/smithy-swift |
+| async-http-client | 1.37.1 | https://github.com/swift-server/async-http-client |
+| aws-crt-swift | 0.64.6 | https://github.com/awslabs/aws-crt-swift |
+| aws-sdk-swift | 1.8.53 | https://github.com/awslabs/aws-sdk-swift |
+| smithy-swift | 0.278.0 | https://github.com/smithy-lang/smithy-swift |
 | swift-algorithms | 1.2.1 | https://github.com/apple/swift-algorithms |
-| swift-argument-parser | 1.7.1 | https://github.com/apple/swift-argument-parser |
-| swift-asn1 | 1.7.0 | https://github.com/apple/swift-asn1 |
-| swift-async-algorithms | 1.1.4 | https://github.com/apple/swift-async-algorithms |
-| swift-atomics | 1.3.0 | https://github.com/apple/swift-atomics |
-| swift-certificates | 1.19.1 | https://github.com/apple/swift-certificates |
-| swift-collections | 1.5.1 | https://github.com/apple/swift-collections |
-| swift-configuration | 1.2.0 | https://github.com/apple/swift-configuration |
-| swift-crypto | 4.5.0 | https://github.com/apple/swift-crypto |
-| swift-distributed-tracing | 1.4.1 | https://github.com/apple/swift-distributed-tracing |
-| swift-http-structured-headers | 1.7.0 | https://github.com/apple/swift-http-structured-headers |
-| swift-http-types | 1.5.1 | https://github.com/apple/swift-http-types |
-| swift-log | 1.12.0 | https://github.com/apple/swift-log |
-| swift-nio | 2.99.0 | https://github.com/apple/swift-nio |
-| swift-nio-extras | 1.34.0 | https://github.com/apple/swift-nio-extras |
-| swift-nio-http2 | 1.43.0 | https://github.com/apple/swift-nio-http2 |
-| swift-nio-ssl | 2.37.0 | https://github.com/apple/swift-nio-ssl |
-| swift-nio-transport-services | 1.28.0 | https://github.com/apple/swift-nio-transport-services |
+| swift-argument-parser | 1.8.2 | https://github.com/apple/swift-argument-parser |
+| swift-asn1 | 1.8.1 | https://github.com/apple/swift-asn1 |
+| swift-async-algorithms | 1.1.7 | https://github.com/apple/swift-async-algorithms |
+| swift-atomics | 1.3.1 | https://github.com/apple/swift-atomics |
+| swift-certificates | 1.23.1 | https://github.com/apple/swift-certificates |
+| swift-collections | 1.7.8 | https://github.com/apple/swift-collections |
+| swift-configuration | 1.6.0 | https://github.com/apple/swift-configuration |
+| swift-crypto | 5.4.0 | https://github.com/apple/swift-crypto |
+| swift-distributed-tracing | 1.8.0 | https://github.com/apple/swift-distributed-tracing |
+| swift-http-structured-headers | 1.7.1 | https://github.com/apple/swift-http-structured-headers |
+| swift-http-types | 1.9.0 | https://github.com/apple/swift-http-types |
+| swift-log | 1.16.2 | https://github.com/apple/swift-log |
+| swift-nio | 2.106.1 | https://github.com/apple/swift-nio |
+| swift-nio-extras | 1.35.6 | https://github.com/apple/swift-nio-extras |
+| swift-nio-http2 | 1.47.0 | https://github.com/apple/swift-nio-http2 |
+| swift-nio-ssl | 2.39.1 | https://github.com/apple/swift-nio-ssl |
+| swift-nio-transport-services | 1.28.1 | https://github.com/apple/swift-nio-transport-services |
 | swift-numerics | 1.1.1 | https://github.com/apple/swift-numerics |
-| swift-service-context | 1.3.0 | https://github.com/swift-server/swift-service-context |
-| swift-service-lifecycle | 2.11.0 | https://github.com/swift-server/swift-service-lifecycle |
-| swift-system | 1.6.4 | https://github.com/apple/swift-system |
+| swift-service-context | 1.5.1 | https://github.com/swift-server/swift-service-context |
+| swift-service-lifecycle | 2.13.0 | https://github.com/swift-server/swift-service-lifecycle |
+| swift-system | 1.9.1 | https://github.com/apple/swift-system |
 
 ## Bundled OpenVPN core
 
