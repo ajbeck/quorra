@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.0](https://github.com/ajbeck/quorra/compare/v1.3.0...v1.4.0) (2026-12-23)
+
+
+### Features
+
+* **menubar:** open a row's options with a click instead of on hover ([#119](https://github.com/ajbeck/quorra/issues/119)) ([f55cc0a](https://github.com/ajbeck/quorra/commit/f55cc0abaa1e492fb55967629a1df78a62dac097))
+* open the disk image on a styled install window ([#118](https://github.com/ajbeck/quorra/issues/118)) ([84faef8](https://github.com/ajbeck/quorra/commit/84faef8fd1878f016207a4d995562d398130898a))
+
 ## [1.3.0](https://github.com/ajbeck/quorra/compare/v1.2.0...v1.3.0) (2026-12-22)
 
 
