@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="640" viewBox="0 0 660 640">
+  <!-- The window opens on the top 388 points; the rest shows when it is scrolled. Finder draws the icons, centred on (165,180) and (508,180). -->
+  <defs>
+    <linearGradient id="ground" x2="0" y2="1"><stop offset="0" stop-color="#eef3ff"/><stop offset="1" stop-color="#cfdcff"/></linearGradient>
+    <linearGradient id="ring" gradientUnits="userSpaceOnUse" x1="60" y1="60" x2="300" y2="350"><stop offset="0" stop-color="#8fb2ff"/><stop offset=".45" stop-color="#5468ee"/><stop offset="1" stop-color="#3a2fc4"/></linearGradient>
+    <linearGradient id="tail" gradientUnits="userSpaceOnUse" x1="215" y1="0" x2="432" y2="0"><stop offset="0" stop-color="#4a4fe0"/><stop offset=".5" stop-color="#4a6cf2"/><stop offset="1" stop-color="#2fb4ea"/></linearGradient>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter>
+    <path id="swing" d="M224 256C294 338 354 338 404 250"/>
+    <path id="head" d="M371.5 238.4L420.8 220.4L430.6 272Z"/>
+  </defs>
+  <rect width="660" height="640" fill="url(#ground)"/>
+  <!-- The Q's ring, around Quorra.app -->
+  <circle cx="165" cy="208" r="126" fill="none" stroke="#3a3fb8" stroke-width="32" opacity=".28" filter="url(#soft)"/>
+  <circle cx="165" cy="196" r="126" fill="#f8faff" stroke="url(#ring)" stroke-width="32"/>
+  <circle cx="165" cy="196" r="139" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.5"/>
+  <circle cx="165" cy="196" r="113" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.5"/>
+  <!-- Status lights from the app icon -->
+  <g stroke="#fff" stroke-width="2.5"><circle cx="165" cy="70" r="6.5" fill="#ffc93c"/><circle cx="39" cy="196" r="6.5" fill="#35d07f"/><circle cx="291" cy="196" r="6.5" fill="#ff5d6c"/></g>
+  <!-- The Q's tail, swinging into Applications -->
+  <g transform="translate(0 10)" opacity=".25" filter="url(#soft)" stroke="#3a3fb8" stroke-linecap="round" stroke-linejoin="round"><use href="#swing" fill="none" stroke-width="32"/><use href="#head" fill="#3a3fb8" stroke-width="12"/></g>
+  <use href="#swing" fill="none" stroke="#f3f6ff" stroke-width="43" stroke-linecap="round"/>
+  <g stroke="url(#tail)" stroke-linecap="round" stroke-linejoin="round"><use href="#swing" fill="none" stroke-width="32"/><use href="#head" fill="url(#tail)" stroke-width="12"/></g>
+</svg>

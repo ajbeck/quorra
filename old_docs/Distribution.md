@@ -8,13 +8,31 @@ uploads a DMG to the resulting GitHub release.
 
 - `version.txt` is the current release baseline managed by Release Please.
 - `CHANGELOG.md` is generated and updated by Release Please.
-- `.github/scripts/package-dmg.sh` creates the signed, read-only DMG. It uses
-  Apple's `ditto`, `hdiutil`, and `codesign` tools; no third-party packaging
-  dependency is involved. The DMG includes `THIRD_PARTY_NOTICES.md` beside the
-  app bundle.
+- `.github/scripts/package-dmg.sh` creates the signed, read-only DMG and its install window. It needs Python 3.11 or later and installs [dmgbuild](https://dmgbuild.readthedocs.io) into a temporary environment on each run. The DMG includes `THIRD_PARTY_NOTICES.md` beside the app bundle, just below the part of the window that shows first.
+- `.github/dmg/` holds the install window: its layout (`settings.py`), its background, and the pinned packages (`requirements.txt`). See [Install window](#install-window).
 - `THIRD_PARTY_NOTICES.md` indexes the packages pinned in `Package.resolved`
   and reproduces their upstream notice text. Update it when changing package
   versions or dependencies.
+
+## Install window
+
+dmgbuild writes the Finder layout straight into the disk image, so it works on a runner where nobody is logged in. A layout prepared once and committed is not enough: the volume name changes with every version, and on macOS 27.3 a layout made for one version kept its icon positions but lost its background on a volume with another name.
+
+The artwork is `.github/dmg/background.svg`. After editing it, render both sizes and commit them with it. The release does not render artwork. `rsvg-convert` comes from `brew install librsvg`.
+
+```sh
+cd .github/dmg
+rsvg-convert background.svg --output background.png
+rsvg-convert --zoom 2 background.svg --output background@2x.png
+```
+
+Finder draws icon labels in black over a background picture, even in Dark Mode, so keep the ground behind them light. If you move an icon in `settings.py`, move the artwork to match.
+
+To try the window without a signing certificate, pass `-` as the identity. The app can be a copy of an installed release:
+
+```sh
+.github/scripts/package-dmg.sh --app /path/to/Quorra.app --notices THIRD_PARTY_NOTICES.md --output /tmp/Quorra.dmg --identity - --version 0.0.0
+```
 
 ## GitHub configuration
 
